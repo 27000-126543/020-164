@@ -101,6 +101,19 @@ export interface ScoreFeedback {
   commitment: string;
 }
 
+export type ScoreDimension = "profit" | "clarity" | "executability" | "commitment";
+
+export interface AdjustmentSuggestion {
+  id: string;
+  dimension: ScoreDimension;
+  dimensionLabel: string;
+  priority: "high" | "medium" | "low";
+  title: string;
+  description: string;
+  action: string;
+  expectedGain: number;
+}
+
 export interface ScoreResult {
   profit: number;
   clarity: number;
@@ -108,6 +121,9 @@ export interface ScoreResult {
   commitment: number;
   total: number;
   feedback: ScoreFeedback;
+  topPriority: ScoreDimension;
+  topPriorityLabel: string;
+  suggestions: AdjustmentSuggestion[];
 }
 
 export interface PlayerAttempt {
@@ -117,4 +133,10 @@ export interface PlayerAttempt {
   packageConfig: PackageConfig;
   score: ScoreResult;
   createdAt: number;
+}
+
+export interface LevelDraft {
+  levelId: string;
+  packageConfig: PackageConfig;
+  savedAt: number;
 }

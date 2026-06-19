@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   DndContext,
@@ -35,13 +35,17 @@ import {
   FileText,
   Trophy,
   GripVertical,
+  Package,
+  Box,
+  Layers,
 } from "lucide-react";
 import { getLevelById } from "@/data/levels";
 import { items, getItemById, categoryLabels, categoryColors } from "@/data/items";
 import { useGameStore } from "@/store/gameStore";
 import { calculateScore } from "@/utils/scoring";
 import ScorePanel from "@/components/ScorePanel";
-import type { PlayerAttempt } from "@/types";
+import HistoryPanel from "@/components/HistoryPanel";
+import type { PlayerAttempt, AdjustmentSuggestion } from "@/types";
 
 export default function LevelGame() {
   const { id } = useParams<{ id: string }>();
@@ -50,6 +54,8 @@ export default function LevelGame() {
 
   const packageConfig = useGameStore((s) => s.packageConfig);
   const lastScore = useGameStore((s) => s.lastScore);
+  const drafts = useGameStore((s) => s.drafts);
+  const currentLevelId = useGameStore((s) => s.currentLevelId);
   const addItem = useGameStore((s) => s.addItem);
   const removeItem = useGameStore((s) => s.removeItem);
   const setItemQuantity = useGameStore((s) => s.setItemQuantity);
@@ -61,6 +67,15 @@ export default function LevelGame() {
   const resetPackage = useGameStore((s) => s.resetPackage);
   const saveAttempt = useGameStore((s) => s.saveAttempt);
   const markLevelCompleted = useGameStore((s) => s.markLevelCompleted);
+  const setCurrentLevel = useGameStore((s) => s.setCurrentLevel);
+  const loadPackage = useGameStore((s) => s.loadPackage);
+  const getAttemptsForLevel = useGameStore((s) => s.getAttemptsForLevel);
+
+  useEffect(() => {
+    if (id && id !== currentLevelId) {
+      setCurrentLevel(id);
+    }
+  }, [id, currentLevelId, setCurrentLevel]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -137,7 +152,57 @@ export default function LevelGame() {
     }
   };
 
+  const handleApplySuggestion = (suggestion: AdjustmentSuggestion) => {
+    if (!level) return;
+    const cfg = { ...packageConfig, items: [...packageConfig.items], gifts: [...packageConfig.gifts] };
+
+    switch (suggestion.dimension) {
+      case "profit":
+        if (cfg.activityPrice < level.idealPriceRange.min) {
+          cfg.activityPrice = Math.round((level.idealPriceRange.min + level.idealPriceRange.max) / 2);
+        } else if (cfg.activityPrice > level.idealPriceRange.max) {
+          cfg.activityPrice = level.idealPriceRange.max;
+        }
+        if (cfg.originalPrice <= cfg.activityPrice) {
+          cfg.originalPrice = Math.round(cfg.activityPrice * 2.3);
+        }
+        break;
+      case "clarity":
+        const totalQty = cfg.items.reduce((s, i) => s + i.quantity, 0);
+        if (totalQty > 3 && cfg.items.length > 2) {
+          cfg.items = cfg.items.slice(0, 2);
+        }
+        if (cfg.originalPrice <= cfg.activityPrice) {
+          cfg.originalPrice = Math.round(cfg.activityPrice * 2.2);
+        }
+        if (cfg.gifts.length === 0 && level.availableGifts.length > 0) {
+          cfg.gifts = [level.availableGifts[0]];
+        }
+        break;
+      case "executability":
+        if (cfg.followUpCount === 0) {
+          cfg.followUpCount = 2;
+        } else if (cfg.followUpCount > 4) {
+          cfg.followUpCount = 2;
+        }
+        break;
+      case "commitment":
+        const totalSuggested = cfg.items.reduce((sum, pi) => {
+          const item = getItemById(pi.itemId);
+          return sum + (item ? item.suggestedPrice * pi.quantity : 0);
+        }, 0);
+        if (cfg.originalPrice < totalSuggested) {
+          cfg.originalPrice = Math.round(totalSuggested * 1.15);
+        }
+        break;
+    }
+    loadPackage(cfg);
+    setShowScore(false);
+  };
+
   const passed = lastScore && lastScore.total >= level.passScore;
+  const currentDraft = level ? drafts[level.id] : undefined;
+  const levelAttempts = level ? getAttemptsForLevel(level.id) : [];
 
   return (
     <div className="min-h-screen pb-20">
@@ -228,6 +293,33 @@ export default function LevelGame() {
                   </li>
                 ))}
               </ul>
+            </div>
+
+            <ContextCard
+              title="可用耗材"
+              items={level.storeContext.availableConsumables.map((c) => ({
+                icon: <Layers className="w-4 h-4" />,
+                label: c,
+              }))}
+            />
+
+            <div className="bg-white rounded-2xl card-shadow p-5">
+              <h4 className="font-bold text-slate-800 mb-3 flex items-center gap-2">
+                <Box className="w-4 h-4 text-amber-500" />
+                库存情况
+              </h4>
+              <div className="space-y-2">
+                {Object.entries(level.storeContext.inventory).map(([name, qty]) => (
+                  <div key={name} className="flex items-center justify-between">
+                    <span className="text-sm text-slate-600">{name}</span>
+                    <span className={`text-sm font-medium ${
+                      qty < 30 ? "text-rose-600" : qty < 60 ? "text-amber-600" : "text-mint-600"
+                    }`}>
+                      {qty} 份
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -501,10 +593,25 @@ export default function LevelGame() {
           </div>
         </div>
 
+        {/* History Panel */}
+        {level && (
+          <div className="mt-8">
+            <HistoryPanel
+              levelId={level.id}
+              draft={currentDraft}
+              attempts={levelAttempts}
+            />
+          </div>
+        )}
+
         {/* Score Panel */}
         {showScore && lastScore && (
           <div className="mt-8 space-y-6">
-            <ScorePanel score={lastScore} passScore={level.passScore} />
+            <ScorePanel
+              score={lastScore}
+              passScore={level.passScore}
+              onApplySuggestion={handleApplySuggestion}
+            />
 
             <div className="flex flex-wrap gap-4 justify-center">
               <button

@@ -8,14 +8,31 @@ import {
   Sparkles,
   Trophy,
   ChevronRight,
+  User,
+  Gift,
+  RefreshCw,
+  Package,
+  DollarSign,
 } from "lucide-react";
 import { getLevelById } from "@/data/levels";
 import { levels } from "@/data/levels";
+import { useGameStore } from "@/store/gameStore";
+import { getItemById } from "@/data/items";
+import type { PlayerAttempt, PackageConfig } from "@/types";
+
+function summarizePlayerPackage(config: PackageConfig): string[] {
+  return config.items.map((pi) => {
+    const item = getItemById(pi.itemId);
+    const name = item ? item.name : pi.itemId;
+    return pi.quantity > 1 ? `${name}x${pi.quantity}` : name;
+  });
+}
 
 export default function Review() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const level = id ? getLevelById(id) : undefined;
+  const getAttemptsForLevel = useGameStore((s) => s.getAttemptsForLevel);
 
   if (!level) {
     return (
@@ -28,6 +45,8 @@ export default function Review() {
   const content = level.reviewContent;
   const currentIdx = levels.findIndex((l) => l.id === level.id);
   const nextLevel = levels[currentIdx + 1];
+  const attempts = getAttemptsForLevel(level.id);
+  const playerLatest: PlayerAttempt | undefined = attempts[0];
 
   return (
     <div className="min-h-screen pb-20">
@@ -38,13 +57,328 @@ export default function Review() {
             {level.title}
           </h1>
           <p className="text-white/90 max-w-2xl">
-            通过正反案例对比和专业话术，学习为什么某些套餐组合更适合该场景
+            通过你的方案与优秀、错误方案对比，学习为什么某些套餐组合更适合该场景
           </p>
         </div>
       </div>
 
       <div className="container px-6 py-8 space-y-8">
-        {/* Good Case */}
+        {/* Three-way Comparison */}
+        <div className="bg-white rounded-2xl card-shadow overflow-hidden animate-fade-in">
+          <div className="bg-gradient-to-r from-slate-700 to-slate-800 px-6 py-4">
+            <h2 className="font-display text-xl font-bold text-white">
+              三方案对比分析
+            </h2>
+            <p className="text-white/70 text-sm">
+              玩家方案 · 优秀方案 · 常见错误，逐项对比看清差距
+            </p>
+          </div>
+          <div className="p-6 overflow-x-auto">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 min-w-[900px]">
+              {/* Player Case */}
+              <div className="rounded-xl border-2 border-dental-200 bg-dental-50/40 overflow-hidden">
+                <div className="bg-gradient-to-r from-dental-500 to-blue-500 px-4 py-3 flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
+                    <User className="w-4 h-4 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-white text-sm">你的方案</h3>
+                    {playerLatest ? (
+                      <p className="text-white/80 text-xs">
+                        得分 {playerLatest.score.total} 分
+                      </p>
+                    ) : (
+                      <p className="text-white/80 text-xs">暂未提交</p>
+                    )}
+                  </div>
+                </div>
+                <div className="p-4 space-y-3">
+                  <CompareRow
+                    icon={<Package className="w-3.5 h-3.5" />}
+                    label="套餐内容"
+                  >
+                    {playerLatest ? (
+                      <ul className="space-y-1">
+                        {summarizePlayerPackage(playerLatest.packageConfig).map(
+                          (n, i) => (
+                            <li
+                              key={i}
+                              className="text-xs text-slate-700 flex items-center gap-1"
+                            >
+                              <span className="w-1 h-1 rounded-full bg-dental-500" />
+                              {n}
+                            </li>
+                          )
+                        )}
+                      </ul>
+                    ) : (
+                      <span className="text-xs text-slate-400">
+                        去练习页提交一个方案吧
+                      </span>
+                    )}
+                  </CompareRow>
+
+                  <CompareRow
+                    icon={<DollarSign className="w-3.5 h-3.5" />}
+                    label="价格设置"
+                  >
+                    {playerLatest ? (
+                      <div className="space-y-0.5">
+                        <p className="text-xs text-slate-500 line-through">
+                          原价 ¥{playerLatest.packageConfig.originalPrice}
+                        </p>
+                        <p className="text-sm font-bold text-dental-700">
+                          活动价 ¥{playerLatest.packageConfig.activityPrice}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {(
+                            (1 -
+                              playerLatest.packageConfig.activityPrice /
+                                playerLatest.packageConfig.originalPrice) *
+                            10
+                          ).toFixed(1)}
+                          折
+                        </p>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-slate-400">-</span>
+                    )}
+                  </CompareRow>
+
+                  <CompareRow
+                    icon={<Gift className="w-3.5 h-3.5" />}
+                    label="赠品设置"
+                  >
+                    {playerLatest &&
+                    playerLatest.packageConfig.gifts.length > 0 ? (
+                      <div className="flex flex-wrap gap-1">
+                        {playerLatest.packageConfig.gifts.map((g, i) => (
+                          <span
+                            key={i}
+                            className="text-xs px-2 py-0.5 rounded-full bg-dental-100 text-dental-700"
+                          >
+                            {g}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-xs text-slate-400">
+                        {playerLatest ? "无赠品" : "-"}
+                      </span>
+                    )}
+                  </CompareRow>
+
+                  <CompareRow
+                    icon={<RefreshCw className="w-3.5 h-3.5" />}
+                    label="复诊次数"
+                  >
+                    {playerLatest ? (
+                      <span className="text-sm font-bold text-dental-700">
+                        {playerLatest.packageConfig.followUpCount} 次
+                      </span>
+                    ) : (
+                      <span className="text-xs text-slate-400">-</span>
+                    )}
+                  </CompareRow>
+
+                  {playerLatest && (
+                    <div className="pt-2 border-t border-dental-100">
+                      <p className="text-xs font-medium text-dental-700 mb-1">
+                        你的薄弱维度：
+                      </p>
+                      <p className="text-xs text-slate-600">
+                        {playerLatest.score.topPriorityLabel}（
+                        {playerLatest.score[playerLatest.score.topPriority]}分）
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Good Case */}
+              <div className="rounded-xl border-2 border-mint-200 bg-mint-50/40 overflow-hidden">
+                <div className="bg-gradient-to-r from-mint-500 to-emerald-500 px-4 py-3 flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
+                    <ThumbsUp className="w-4 h-4 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-white text-sm">优秀方案</h3>
+                    <p className="text-white/80 text-xs">推荐学习</p>
+                  </div>
+                </div>
+                <div className="p-4 space-y-3">
+                  <CompareRow
+                    icon={<Package className="w-3.5 h-3.5" />}
+                    label="套餐内容"
+                  >
+                    <ul className="space-y-1">
+                      {content.goodCase.package.map((n, i) => (
+                        <li
+                          key={i}
+                          className="text-xs text-slate-700 flex items-center gap-1"
+                        >
+                          <span className="w-1 h-1 rounded-full bg-mint-500" />
+                          {n}
+                        </li>
+                      ))}
+                    </ul>
+                  </CompareRow>
+
+                  <CompareRow
+                    icon={<DollarSign className="w-3.5 h-3.5" />}
+                    label="价格设置"
+                  >
+                    <div className="space-y-0.5">
+                      <p className="text-xs text-slate-500 line-through">
+                        原价 ¥{content.goodCase.price.original}
+                      </p>
+                      <p className="text-sm font-bold text-mint-700">
+                        活动价 ¥{content.goodCase.price.activity}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {(
+                          (1 -
+                            content.goodCase.price.activity /
+                              content.goodCase.price.original) *
+                          10
+                        ).toFixed(1)}
+                        折
+                      </p>
+                    </div>
+                  </CompareRow>
+
+                  <CompareRow
+                    icon={<Gift className="w-3.5 h-3.5" />}
+                    label="赠品设置"
+                  >
+                    <div className="flex flex-wrap gap-1">
+                      {content.goodCase.gifts.map((g, i) => (
+                        <span
+                          key={i}
+                          className="text-xs px-2 py-0.5 rounded-full bg-mint-100 text-mint-700"
+                        >
+                          {g}
+                        </span>
+                      ))}
+                    </div>
+                  </CompareRow>
+
+                  <CompareRow
+                    icon={<RefreshCw className="w-3.5 h-3.5" />}
+                    label="复诊次数"
+                  >
+                    <span className="text-sm font-bold text-mint-700">
+                      {content.goodCase.followUps} 次
+                    </span>
+                  </CompareRow>
+
+                  <div className="pt-2 border-t border-mint-100">
+                    <p className="text-xs font-medium text-mint-700 mb-1">
+                      为什么这样设计：
+                    </p>
+                    <p className="text-xs text-slate-600 line-clamp-3">
+                      {content.goodCase.explanation[0]}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bad Case */}
+              <div className="rounded-xl border-2 border-rose-200 bg-rose-50/40 overflow-hidden">
+                <div className="bg-gradient-to-r from-rose-400 to-red-500 px-4 py-3 flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
+                    <ThumbsDown className="w-4 h-4 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-white text-sm">常见错误</h3>
+                    <p className="text-white/80 text-xs">需要避免</p>
+                  </div>
+                </div>
+                <div className="p-4 space-y-3">
+                  <CompareRow
+                    icon={<Package className="w-3.5 h-3.5" />}
+                    label="套餐内容"
+                  >
+                    <ul className="space-y-1">
+                      {content.badCase.package.map((n, i) => (
+                        <li
+                          key={i}
+                          className="text-xs text-slate-700 flex items-center gap-1"
+                        >
+                          <span className="w-1 h-1 rounded-full bg-rose-500" />
+                          {n}
+                        </li>
+                      ))}
+                    </ul>
+                  </CompareRow>
+
+                  <CompareRow
+                    icon={<DollarSign className="w-3.5 h-3.5" />}
+                    label="价格设置"
+                  >
+                    <div className="space-y-0.5">
+                      <p className="text-xs text-slate-500 line-through">
+                        原价 ¥{content.badCase.price.original}
+                      </p>
+                      <p className="text-sm font-bold text-rose-700">
+                        活动价 ¥{content.badCase.price.activity}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {(
+                          (1 -
+                            content.badCase.price.activity /
+                              content.badCase.price.original) *
+                          10
+                        ).toFixed(1)}
+                        折
+                      </p>
+                    </div>
+                  </CompareRow>
+
+                  <CompareRow
+                    icon={<Gift className="w-3.5 h-3.5" />}
+                    label="赠品设置"
+                  >
+                    {content.badCase.gifts.length > 0 ? (
+                      <div className="flex flex-wrap gap-1">
+                        {content.badCase.gifts.map((g, i) => (
+                          <span
+                            key={i}
+                            className="text-xs px-2 py-0.5 rounded-full bg-rose-100 text-rose-700"
+                          >
+                            {g}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-xs text-slate-400">无赠品</span>
+                    )}
+                  </CompareRow>
+
+                  <CompareRow
+                    icon={<RefreshCw className="w-3.5 h-3.5" />}
+                    label="复诊次数"
+                  >
+                    <span className="text-sm font-bold text-rose-700">
+                      {content.badCase.followUps} 次
+                    </span>
+                  </CompareRow>
+
+                  <div className="pt-2 border-t border-rose-100">
+                    <p className="text-xs font-medium text-rose-700 mb-1">
+                      问题出在哪：
+                    </p>
+                    <p className="text-xs text-slate-600 line-clamp-3">
+                      {content.badCase.explanation[0]}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Good Case Detail */}
         <div className="bg-white rounded-2xl card-shadow overflow-hidden animate-slide-up">
           <div className="bg-gradient-to-r from-mint-500 to-emerald-500 px-6 py-4 flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
@@ -80,7 +414,7 @@ export default function Review() {
           </div>
         </div>
 
-        {/* Bad Case */}
+        {/* Bad Case Detail */}
         <div
           className="bg-white rounded-2xl card-shadow overflow-hidden animate-slide-up"
           style={{ animationDelay: "0.1s" }}
@@ -196,6 +530,26 @@ export default function Review() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+function CompareRow({
+  icon,
+  label,
+  children,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div>
+      <p className="text-xs font-medium text-slate-500 mb-1.5 flex items-center gap-1">
+        {icon}
+        {label}
+      </p>
+      {children}
     </div>
   );
 }
@@ -320,7 +674,9 @@ function ScriptBubble({
   return (
     <div className={`p-4 rounded-xl border ${color}`}>
       <div className="flex items-center gap-2 mb-3">
-        <div className={`w-7 h-7 rounded-full ${bubbleColor} text-white flex items-center justify-center`}>
+        <div
+          className={`w-7 h-7 rounded-full ${bubbleColor} text-white flex items-center justify-center`}
+        >
           {icon}
         </div>
         <span className="font-bold text-sm">{label}</span>

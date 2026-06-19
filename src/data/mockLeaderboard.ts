@@ -89,6 +89,14 @@ export function generateMockLeaderboard(levelId: string): PlayerAttempt[] {
 
     const [profit, clarity, executability, commitment] = distribute(total, 5);
 
+    const dims = [
+      { key: "profit" as const, label: "利润合理性", value: profit },
+      { key: "clarity" as const, label: "患者易懂性", value: clarity },
+      { key: "executability" as const, label: "医生可执行性", value: executability },
+      { key: "commitment" as const, label: "承诺清晰度", value: commitment },
+    ];
+    const lowest = dims.reduce((a, b) => (a.value < b.value ? a : b));
+
     attempts.push({
       id: `mock-${levelId}-${i}`,
       levelId,
@@ -117,6 +125,9 @@ export function generateMockLeaderboard(levelId: string): PlayerAttempt[] {
           executability: "",
           commitment: "",
         },
+        topPriority: lowest.key,
+        topPriorityLabel: lowest.label,
+        suggestions: [],
       },
       createdAt: Date.now() - i * 86400000,
     });

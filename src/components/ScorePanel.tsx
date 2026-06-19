@@ -1,13 +1,32 @@
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from "recharts";
-import type { ScoreResult } from "@/types";
-import { TrendingUp, Eye, Stethoscope, ShieldCheck } from "lucide-react";
+import type { ScoreResult, AdjustmentSuggestion } from "@/types";
+import { TrendingUp, Eye, Stethoscope, ShieldCheck, Lightbulb, ArrowRight, Zap } from "lucide-react";
 
 interface Props {
   score: ScoreResult;
   passScore: number;
+  onApplySuggestion?: (suggestion: AdjustmentSuggestion) => void;
 }
 
-export default function ScorePanel({ score, passScore }: Props) {
+const priorityConfig = {
+  high: {
+    label: "高优先级",
+    color: "bg-red-50 border-red-200 text-red-700",
+    badgeColor: "bg-red-500",
+  },
+  medium: {
+    label: "中优先级",
+    color: "bg-amber-50 border-amber-200 text-amber-700",
+    badgeColor: "bg-amber-500",
+  },
+  low: {
+    label: "低优先级",
+    color: "bg-slate-50 border-slate-200 text-slate-600",
+    badgeColor: "bg-slate-400",
+  },
+};
+
+export default function ScorePanel({ score, passScore, onApplySuggestion }: Props) {
   const data = [
     { subject: "利润合理性", value: score.profit, fullMark: 100 },
     { subject: "患者易懂性", value: score.clarity, fullMark: 100 },
@@ -26,6 +45,7 @@ export default function ScorePanel({ score, passScore }: Props) {
       color: "from-emerald-400 to-mint-500",
       bgColor: "bg-mint-50",
       textColor: "text-mint-700",
+      key: "profit",
     },
     {
       label: "患者易懂性",
@@ -35,6 +55,7 @@ export default function ScorePanel({ score, passScore }: Props) {
       color: "from-dental-400 to-blue-500",
       bgColor: "bg-dental-50",
       textColor: "text-dental-700",
+      key: "clarity",
     },
     {
       label: "医生可执行性",
@@ -44,6 +65,7 @@ export default function ScorePanel({ score, passScore }: Props) {
       color: "from-amber-400 to-orange-500",
       bgColor: "bg-amber-50",
       textColor: "text-amber-700",
+      key: "executability",
     },
     {
       label: "承诺清晰度",
@@ -53,8 +75,11 @@ export default function ScorePanel({ score, passScore }: Props) {
       color: "from-violet-400 to-purple-500",
       bgColor: "bg-violet-50",
       textColor: "text-violet-700",
+      key: "commitment",
     },
   ];
+
+  const lowestDim = dimensions.find((d) => d.label === score.topPriorityLabel);
 
   return (
     <div className="bg-white rounded-2xl card-shadow overflow-hidden animate-fade-in">
@@ -85,11 +110,76 @@ export default function ScorePanel({ score, passScore }: Props) {
             </p>
           ) : (
             <p className="text-sm font-medium bg-white/20 rounded-full px-4 py-1.5 inline-flex items-center gap-2">
-              💡 还差 {passScore - score.total} 分通关，看看下方反馈调整一下
+              💡 还差 {passScore - score.total} 分通关，先从最薄弱项开始改进
             </p>
           )}
         </div>
       </div>
+
+      {lowestDim && !passed && (
+        <div className="mx-6 mt-6 p-4 rounded-xl bg-gradient-to-r from-red-50 to-amber-50 border border-red-200">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-full bg-red-500 text-white flex items-center justify-center flex-shrink-0">
+              <Zap className="w-5 h-5" />
+            </div>
+            <div className="flex-1">
+              <p className="font-bold text-red-800 mb-1">
+                最该先改的：{score.topPriorityLabel}（{lowestDim.value}分）
+              </p>
+              <p className="text-sm text-red-700 leading-relaxed">
+                这一项是当前方案的最大短板，优先改进它能最快提升总分
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {score.suggestions.length > 0 && (
+        <div className="mx-6 mt-4">
+          <h4 className="font-bold text-slate-800 flex items-center gap-2 mb-3">
+            <Lightbulb className="w-5 h-5 text-amber-500" />
+            调整建议（按优先级排序）
+          </h4>
+          <div className="space-y-3">
+            {score.suggestions.map((s) => {
+              const pc = priorityConfig[s.priority];
+              return (
+                <div
+                  key={s.id}
+                  className={`p-4 rounded-xl border ${pc.color}`}
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-2">
+                        <span
+                          className={`text-xs px-2 py-0.5 rounded-full text-white font-medium ${pc.badgeColor}`}
+                        >
+                          {pc.label}
+                        </span>
+                        <span className="text-xs opacity-70">预计提升约 +{s.expectedGain}分</span>
+                      </div>
+                      <p className="font-bold mb-1">{s.title}</p>
+                      <p className="text-sm opacity-80 mb-1">{s.description}</p>
+                      <p className="text-sm font-medium flex items-center gap-1">
+                        <ArrowRight className="w-3.5 h-3.5" />
+                        {s.action}
+                      </p>
+                    </div>
+                    {onApplySuggestion && (
+                      <button
+                        onClick={() => onApplySuggestion(s)}
+                        className="px-3 py-1.5 rounded-lg bg-white/50 hover:bg-white/80 text-xs font-medium transition-colors whitespace-nowrap flex-shrink-0"
+                      >
+                        参考调整
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="p-6">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -126,12 +216,21 @@ export default function ScorePanel({ score, passScore }: Props) {
             {dimensions.map((dim, idx) => (
               <div
                 key={idx}
-                className="rounded-xl p-4 bg-slate-50 border border-slate-100"
+                className={`rounded-xl p-4 ${dim.bgColor} border border-slate-100 ${
+                  dim.label === score.topPriorityLabel && !passed
+                    ? "ring-2 ring-red-400 ring-offset-1"
+                    : ""
+                }`}
               >
                 <div className="flex items-center justify-between mb-2">
                   <div className={`flex items-center gap-2 ${dim.textColor}`}>
                     {dim.icon}
                     <span className="font-medium text-sm">{dim.label}</span>
+                    {dim.label === score.topPriorityLabel && !passed && (
+                      <span className="text-xs bg-red-500 text-white px-1.5 py-0.5 rounded">
+                        最薄弱
+                      </span>
+                    )}
                   </div>
                   <span
                     className={`font-display text-xl font-bold ${dim.textColor}`}
