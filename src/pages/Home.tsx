@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { BookOpen, Target, Award, Lightbulb, Sparkles } from "lucide-react";
 import { levels } from "@/data/levels";
 import LevelCard from "@/components/LevelCard";
+import TrainingRecordPanel from "@/components/TrainingRecordPanel";
 import { useGameStore } from "@/store/gameStore";
 
 export default function Home() {
@@ -86,7 +87,11 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="container px-6 mt-16">
+      <section className="container px-6 mt-10">
+        <TrainingRecordPanel />
+      </section>
+
+      <section className="container px-6 mt-10">
         <div className="bg-white rounded-2xl card-shadow p-8">
           <h2 className="font-display text-2xl font-bold text-slate-800 mb-6">
             🎮 游戏规则

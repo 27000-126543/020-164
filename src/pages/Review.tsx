@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   ThumbsUp,
@@ -35,10 +36,11 @@ export default function Review() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const level = id ? getLevelById(id) : undefined;
-  const getAttemptsForLevel = useGameStore((s) => s.getAttemptsForLevel);
-  const getFavoriteAttemptsForLevel = useGameStore(
-    (s) => s.getFavoriteAttemptsForLevel
+  const attempts = useGameStore((s) =>
+    s.attempts.filter((a) => a.levelId === id)
   );
+
+  const [selectedFavoriteId, setSelectedFavoriteId] = useState<string | null>(null);
 
   if (!level) {
     return (
@@ -51,10 +53,12 @@ export default function Review() {
   const content = level.reviewContent;
   const currentIdx = levels.findIndex((l) => l.id === level.id);
   const nextLevel = levels[currentIdx + 1];
-  const attempts = getAttemptsForLevel(level.id);
-  const favorites = getFavoriteAttemptsForLevel(level.id);
-  const playerLatest: PlayerAttempt | undefined = favorites[0] ?? attempts[0];
-  const usedFavorite = favorites.length > 0 && playerLatest?.id === favorites[0].id;
+  const favorites = attempts.filter((a) => a.favorited);
+  const resolvedId = selectedFavoriteId && favorites.some((f) => f.id === selectedFavoriteId)
+    ? selectedFavoriteId
+    : favorites[0]?.id ?? attempts[0]?.id;
+  const playerLatest: PlayerAttempt | undefined = attempts.find((a) => a.id === resolvedId);
+  const usedFavorite = !!playerLatest?.favorited;
 
   return (
     <div className="min-h-screen pb-20">
@@ -71,6 +75,56 @@ export default function Review() {
       </div>
 
       <div className="container px-6 py-8 space-y-8">
+        {/* Favorite Selector */}
+        {favorites.length > 1 && (
+          <div className="bg-white rounded-2xl card-shadow p-5 animate-fade-in">
+            <div className="flex items-center gap-2 mb-3">
+              <Star className="w-5 h-5 text-amber-500" />
+              <h3 className="font-bold text-slate-800">选择对比方案</h3>
+              <span className="text-xs text-slate-400">
+                从收藏方案中选一个和优秀/错误方案对比
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {favorites.map((fav, idx) => {
+                const isSelected = fav.id === resolvedId;
+                return (
+                  <button
+                    key={fav.id}
+                    onClick={() => setSelectedFavoriteId(fav.id)}
+                    className={`px-3 py-2 rounded-xl text-left transition-all border-2 ${
+                      isSelected
+                        ? "bg-amber-50 border-amber-400 shadow-sm"
+                        : "bg-slate-50 border-slate-200 hover:border-amber-300 hover:bg-amber-50/50"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${
+                          isSelected
+                            ? "bg-amber-500 text-white"
+                            : "bg-slate-200 text-slate-500"
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                      <div>
+                        <p className={`text-xs font-bold ${isSelected ? "text-amber-700" : "text-slate-600"}`}>
+                          {fav.score.total} 分
+                        </p>
+                        <p className="text-[10px] text-slate-400 max-w-[120px] truncate">
+                          ¥{fav.packageConfig.activityPrice} · {fav.packageConfig.items.reduce((s, i) => s + i.quantity, 0)}项
+                          {fav.note ? ` · ${fav.note.slice(0, 10)}` : ""}
+                        </p>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Three-way Comparison */}
         <div className="bg-white rounded-2xl card-shadow overflow-hidden animate-fade-in">
           <div className="bg-gradient-to-r from-slate-700 to-slate-800 px-6 py-4">

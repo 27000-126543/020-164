@@ -131,6 +131,17 @@ export interface AdjustmentSuggestion {
   expectedGain: number;
 }
 
+export interface GoalCoaching {
+  goal: Exclude<TrainingGoal, "none">;
+  score: number;
+  verdict: "excellent" | "good" | "needs_work" | "weak";
+  verdictLabel: string;
+  summary: string;
+  rootCause: string;
+  nextStep: string;
+  practiceTip: string;
+}
+
 export interface ScoreResult {
   profit: number;
   clarity: number;
@@ -141,6 +152,7 @@ export interface ScoreResult {
   topPriority: ScoreDimension;
   topPriorityLabel: string;
   suggestions: AdjustmentSuggestion[];
+  goalCoaching?: GoalCoaching;
 }
 
 export interface PlayerAttempt {

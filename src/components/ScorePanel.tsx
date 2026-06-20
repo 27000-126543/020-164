@@ -1,6 +1,6 @@
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from "recharts";
-import type { ScoreResult, AdjustmentSuggestion, TrainingGoal } from "@/types";
-import { TrendingUp, Eye, Stethoscope, ShieldCheck, Lightbulb, ArrowRight, Zap, Target, Award } from "lucide-react";
+import type { ScoreResult, AdjustmentSuggestion, TrainingGoal, GoalCoaching } from "@/types";
+import { TrendingUp, Eye, Stethoscope, ShieldCheck, Lightbulb, ArrowRight, Zap, Target, Award, AlertTriangle, BookOpen, ChevronRight } from "lucide-react";
 
 interface Props {
   score: ScoreResult;
@@ -117,37 +117,11 @@ export default function ScorePanel({ score, passScore, onApplySuggestion, traini
         </div>
       </div>
 
-      {trainingGoal !== "none" && (
-        <div className="mx-6 mt-6 p-3 rounded-xl bg-gradient-to-r from-violet-50 to-purple-50 border border-violet-200 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-violet-500 text-white flex items-center justify-center flex-shrink-0">
-            <Target className="w-4 h-4" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-bold text-violet-800 flex items-center gap-1.5">
-              🎯 训练目标模式：重点练
-              <span className="font-display text-lg text-violet-700">
-                {
-                  dimensions.find((d) => d.key === trainingGoal)?.label
-                }
-              </span>
-            </p>
-            <p className="text-xs text-violet-600">
-              当前目标维度得分：
-              <span className="font-bold ml-0.5 text-violet-700">
-                {
-                  dimensions.find((d) => d.key === trainingGoal)?.value
-                }
-              </span>{" "}
-              分 · 反馈会围绕这个维度更具体
-            </p>
-          </div>
-          <div className="text-right flex-shrink-0">
-            <Award className="w-6 h-6 text-violet-300" />
-          </div>
-        </div>
+      {trainingGoal !== "none" && score.goalCoaching && (
+        <GoalCoachingCard coaching={score.goalCoaching} />
       )}
 
-      {lowestDim && !passed && (
+      {(!trainingGoal || trainingGoal === "none") && lowestDim && !passed && (
         <div className="mx-6 mt-6 p-4 rounded-xl bg-gradient-to-r from-red-50 to-amber-50 border border-red-200">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-full bg-red-500 text-white flex items-center justify-center flex-shrink-0">
@@ -311,6 +285,87 @@ export default function ScorePanel({ score, passScore, onApplySuggestion, traini
             ))}
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+const VERDICT_STYLES: Record<GoalCoaching["verdict"], { bg: string; border: string; icon: string; badge: string; badgeText: string }> = {
+  excellent: { bg: "bg-gradient-to-r from-mint-50 to-emerald-50", border: "border-mint-300", icon: "text-mint-600", badge: "bg-mint-500", badgeText: "优秀" },
+  good: { bg: "bg-gradient-to-r from-dental-50 to-blue-50", border: "border-dental-300", icon: "text-dental-600", badge: "bg-dental-500", badgeText: "良好" },
+  needs_work: { bg: "bg-gradient-to-r from-amber-50 to-orange-50", border: "border-amber-300", icon: "text-amber-600", badge: "bg-amber-500", badgeText: "需加强" },
+  weak: { bg: "bg-gradient-to-r from-red-50 to-rose-50", border: "border-red-300", icon: "text-red-600", badge: "bg-red-500", badgeText: "薄弱" },
+};
+
+function GoalCoachingCard({ coaching }: { coaching: GoalCoaching }) {
+  const style = VERDICT_STYLES[coaching.verdict];
+  const goalLabels: Record<string, string> = {
+    profit: "利润合理性",
+    clarity: "患者易懂性",
+    executability: "医生可执行性",
+    commitment: "承诺清晰度",
+  };
+
+  return (
+    <div className={`mx-6 mt-6 rounded-2xl border-2 ${style.border} ${style.bg} overflow-hidden`}>
+      <div className="p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className={`w-10 h-10 rounded-xl ${style.badge} text-white flex items-center justify-center`}>
+              <Target className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <p className="font-bold text-slate-800 text-sm">
+                  🎯 {goalLabels[coaching.goal]} 专项点评
+                </p>
+                <span className={`text-xs px-2 py-0.5 rounded-full text-white font-bold ${style.badge}`}>
+                  {coaching.verdictLabel}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500">
+                目标维度得分：<span className="font-bold text-lg ml-1">{coaching.score}</span> 分
+              </p>
+            </div>
+          </div>
+          <Award className={`w-8 h-8 ${style.icon} opacity-40`} />
+        </div>
+
+        <div className="p-3 rounded-xl bg-white/60 border border-white/80">
+          <p className="text-sm text-slate-800 leading-relaxed font-medium">
+            {coaching.summary}
+          </p>
+        </div>
+
+        {coaching.rootCause && (
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-xs font-bold text-amber-800 mb-0.5">短板原因</p>
+              <p className="text-xs text-amber-700 leading-relaxed">{coaching.rootCause}</p>
+            </div>
+          </div>
+        )}
+
+        {coaching.nextStep && (
+          <div className="flex items-start gap-2.5">
+            <ChevronRight className="w-4 h-4 text-dental-500 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-xs font-bold text-dental-800 mb-0.5">下一步建议</p>
+              <p className="text-xs text-dental-700 leading-relaxed">{coaching.nextStep}</p>
+            </div>
+          </div>
+        )}
+
+        {coaching.practiceTip && (
+          <div className="flex items-start gap-2.5 pt-2 border-t border-slate-200/60">
+            <BookOpen className="w-4 h-4 text-violet-500 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-xs font-bold text-violet-800 mb-0.5">练习心得</p>
+              <p className="text-xs text-violet-600 leading-relaxed">{coaching.practiceTip}</p>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

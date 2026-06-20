@@ -50,6 +50,7 @@ import { useGameStore } from "@/store/gameStore";
 import { calculateScore } from "@/utils/scoring";
 import ScorePanel from "@/components/ScorePanel";
 import HistoryPanel from "@/components/HistoryPanel";
+import TrainingRecordPanel from "@/components/TrainingRecordPanel";
 import type { PlayerAttempt, AdjustmentSuggestion, TrainingGoal } from "@/types";
 import { TRAINING_GOAL_LABELS, TRAINING_GOAL_HINTS } from "@/types";
 
@@ -143,7 +144,7 @@ export default function LevelGame() {
 
   const handleSubmit = () => {
     if (packageConfig.items.length === 0) return;
-    const score = calculateScore(level, packageConfig);
+    const score = calculateScore(level, packageConfig, trainingGoal);
     setLastScore(score);
     setShowScore(true);
 
@@ -679,8 +680,14 @@ export default function LevelGame() {
             <HistoryPanel
               levelId={level.id}
               draft={currentDraft}
-              attempts={levelAttempts}
             />
+          </div>
+        )}
+
+        {/* Training Record */}
+        {level && (
+          <div className="mt-6">
+            <TrainingRecordPanel levelId={level.id} />
           </div>
         )}
 

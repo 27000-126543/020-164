@@ -37,7 +37,6 @@ import { useGameStore } from "@/store/gameStore";
 interface Props {
   levelId: string;
   draft?: LevelDraft;
-  attempts: PlayerAttempt[];
 }
 
 function formatTime(ts: number): string {
@@ -56,13 +55,16 @@ function summarizePackage(config: PackageConfig): string {
 
 type FilterMode = "all" | "favorites";
 
-export default function HistoryPanel({ levelId, draft, attempts }: Props) {
+export default function HistoryPanel({ levelId, draft }: Props) {
   const loadAttemptAsDraft = useGameStore((s) => s.loadAttemptAsDraft);
   const loadDraft = useGameStore((s) => s.loadDraft);
   const deleteDraft = useGameStore((s) => s.deleteDraft);
   const currentLevelId = useGameStore((s) => s.currentLevelId);
   const toggleFavorite = useGameStore((s) => s.toggleFavorite);
   const updateAttemptNote = useGameStore((s) => s.updateAttemptNote);
+  const attempts = useGameStore((s) =>
+    s.attempts.filter((a) => a.levelId === levelId)
+  );
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [filterMode, setFilterMode] = useState<FilterMode>("all");
