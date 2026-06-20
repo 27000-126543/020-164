@@ -136,7 +136,10 @@ export interface GoalCoaching {
   score: number;
   verdict: "excellent" | "good" | "needs_work" | "weak";
   verdictLabel: string;
+  status: "maintain" | "tweak" | "redesign";
+  statusLabel: string;
   summary: string;
+  strengths: string[];
   rootCause: string;
   nextStep: string;
   practiceTip: string;

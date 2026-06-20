@@ -537,6 +537,14 @@ function generateGoalCoaching(
       ? (config.originalPrice - config.activityPrice) / config.originalPrice
       : 0;
   const itemCount = config.items.reduce((sum, pi) => sum + pi.quantity, 0);
+  const totalDuration = config.items.reduce((s, pi) => {
+    const it = getItemById(pi.itemId);
+    return s + (it ? it.durationMin * pi.quantity : 0);
+  }, 0);
+  const hasQtyItems = config.items.some((pi) => {
+    const it = getItemById(pi.itemId);
+    return it && (it.category === "filling" || it.category === "implant");
+  });
 
   let verdict: GoalCoaching["verdict"];
   let verdictLabel: string;
@@ -554,210 +562,340 @@ function generateGoalCoaching(
     verdictLabel = "薄弱";
   }
 
-  const coachingData: Record<
-    Exclude<TrainingGoal, "none">,
-    {
-      summaries: Record<GoalCoaching["verdict"], string>;
-      rootCauses: string[];
-      nextSteps: string[];
-      practiceTips: string[];
+  let status: GoalCoaching["status"];
+  let statusLabel: string;
+  if (score >= 80) {
+    status = "maintain";
+    statusLabel = "保持优势";
+  } else if (score >= 50) {
+    status = "tweak";
+    statusLabel = "微调优化";
+  } else {
+    status = "redesign";
+    statusLabel = "重新设计";
+  }
+
+  const strengths: string[] = [];
+  const issues: string[] = [];
+  let nextSteps: string[] = [];
+
+  if (goal === "profit") {
+    const priceInRange =
+      config.activityPrice >= level.idealPriceRange.min * 0.9 &&
+      config.activityPrice <= level.idealPriceRange.max * 1.1;
+    const marginHealthy = profitMargin >= 0.2 && profitMargin <= 0.8;
+    const notLosing = config.activityPrice >= totalCost;
+
+    if (marginHealthy && priceInRange) {
+      status = "maintain";
+      statusLabel = "保持优势";
+    } else if (notLosing && (profitMargin >= 0.1 || priceInRange)) {
+      if (status === "redesign") {
+        status = "tweak";
+        statusLabel = "微调优化";
+      }
+    } else {
+      status = "redesign";
+      statusLabel = "重新设计";
     }
-  > = {
-    profit: {
-      summaries: {
-        excellent: "利润设计非常合理！定价区间精准，毛利率健康，既能吸引患者又能保障诊所利润。",
-        good: "利润设计基本合理，但还有优化空间，可以微调价格或精简成本结构。",
-        needs_work: "利润设计有明显短板，需要重点关注定价策略和成本控制。",
-        weak: "利润设计存在严重问题，要么亏损要么定价偏离场景太远，必须重新设计。",
-      },
-      rootCauses: [
-        config.activityPrice < totalCost
-          ? `活动价 ¥${config.activityPrice} 低于成本 ¥${totalCost}，每单都在亏钱`
-          : profitMargin < 0.1
-          ? `毛利率仅 ${(profitMargin * 100).toFixed(0)}%，无法覆盖房租和人工等固定成本`
-          : profitMargin > 1
-          ? `毛利率超过100%，价格虚高，患者大概率会货比三家`
-          : `定价偏离理想区间 ¥${level.idealPriceRange.min}-${level.idealPriceRange.max}，与目标患者消费力不匹配`,
-        config.activityPrice < level.idealPriceRange.min
-          ? "价格太低会吸引薅羊毛用户，浪费医疗资源"
-          : config.activityPrice > level.idealPriceRange.max
-          ? "价格过高超出了目标患者的心理预期"
-          : "价格在合理区间但项目成本结构需要优化",
-      ],
-      nextSteps: [
-        profitMargin < 0.1
-          ? `将活动价调到 ¥${Math.round(totalCost * 1.5)} 以上确保基本利润`
-          : `把价格调整到 ¥${level.idealPriceRange.min}-${level.idealPriceRange.max} 区间`,
-        profitMargin > 0.6
-          ? "考虑增加1-2个高价值赠品提升性价比感知"
-          : "检查是否可以替换高成本项目为低成本高感知价值的项目",
-      ],
-      practiceTips: [
-        "利润训练的核心公式：活动价 = 成本 x (1.5~2.5)，再根据场景调整",
-        "记住四种场景的理想价格区间，社区引流低价走量，高端门诊溢价服务",
-        "下次练习先算成本再定价，养成先保本再优化的习惯",
-      ],
-    },
-    clarity: {
-      summaries: {
-        excellent: "套餐呈现非常清晰！项目精简、折扣有力、赠品得当，患者一眼就能看懂价值。",
-        good: "套餐呈现基本清晰，但可以进一步精简项目或优化折扣力度。",
-        needs_work: "套餐呈现不够清晰，项目过多或折扣力度不足，患者很难快速感知价值。",
-        weak: "套餐呈现混乱，要么项目太多太杂，要么完全没有优惠感，患者看了就走。",
-      },
-      rootCauses: [
-        itemCount > 5
-          ? `${itemCount}个项目太多，患者记不住也看不懂，信息过载`
-          : itemCount > 3
-          ? `${itemCount}个项目略多，核心价值被稀释`
-          : itemCount === 0
-          ? "套餐里没有任何项目，无法呈现"
-          : "项目数量合适，但其他因素影响了易懂性",
-        config.originalPrice <= config.activityPrice
-          ? "原价没有大于活动价，完全没有「买到便宜」的感觉"
-          : discount < 0.2
-          ? `仅 ${(discount * 10).toFixed(1)} 折，优惠力度不够吸引眼球`
-          : discount > 0.7
-          ? `${(discount * 10).toFixed(1)} 折太狠了，患者会怀疑质量`
-          : "折扣力度在合理区间",
-        config.gifts.length === 0
-          ? "没有赠品，缺少「占便宜」的感觉"
-          : config.gifts.length > 3
-          ? `${config.gifts.length}个赠品太多，反而分散注意力`
-          : "赠品设置合理",
-      ],
-      nextSteps: [
-        itemCount > 3
-          ? "精简到2-3个核心项目，其他做升级选项"
-          : "项目数量OK，重点优化价格呈现",
-        config.originalPrice <= config.activityPrice
-          ? `将原价设为活动价的2-2.5倍（约 ¥${config.activityPrice * 2}）`
-          : discount < 0.2
-          ? "加大折扣力度，做到5-6折最吸引人"
-          : "调整折扣到5-6折的甜蜜区间",
-      ],
-      practiceTips: [
-        "易懂性的黄金法则：3个以内项目 + 5-6折 + 1-2个赠品 = 最清晰套餐",
-        "站在患者角度：你能在3秒内说清楚这个套餐值在哪吗？",
-        "下次练习先写一句套餐卖点，如果写不出来说明项目太多了",
-      ],
-    },
-    executability: {
-      summaries: {
-        excellent: "方案执行性极佳！时长合理、复诊设计到位，医生可以高效落地。",
-        good: "方案执行性基本可行，但时长或复诊设计还有优化空间。",
-        needs_work: "方案执行性较差，时长过长或复诊设计不合理，影响门诊接待量。",
-        weak: "方案几乎无法执行，时长严重超标或缺少复诊设计，落地困难。",
-      },
-      rootCauses: [
-        (() => {
-          const dur = config.items.reduce((s, pi) => {
-            const it = getItemById(pi.itemId);
-            return s + (it ? it.durationMin * pi.quantity : 0);
-          }, 0);
-          return dur > 90
-            ? `总时长${dur}分钟太长，一个上午做不了几单`
-            : dur > 60
-            ? `总时长${dur}分钟偏长，需要优化排班`
-            : "时长控制合理";
-        })(),
-        config.followUpCount === 0
-          ? "没有复诊设计，患者做完就走了，浪费二次销售机会"
-          : config.followUpCount > 4
-          ? `${config.followUpCount}次复诊太多，患者依从性会急剧下降`
-          : "复诊次数合理",
-        level.storeContext.doctorSchedule.availableSlotsPerDay < 15
-          ? "门店号源紧张，套餐必须控制在短时间内完成"
-          : "号源充裕，可以安排较长时间的套餐",
-      ],
-      nextSteps: [
-        (() => {
-          const dur = config.items.reduce((s, pi) => {
-            const it = getItemById(pi.itemId);
-            return s + (it ? it.durationMin * pi.quantity : 0);
-          }, 0);
-          return dur > 60
-            ? "把耗时项目拆分成两次到店，单次控制在45分钟内"
-            : "时长OK，关注复诊设计优化";
-        })(),
-        config.followUpCount === 0
-          ? "设置1-2次复诊，给医生创造跟进转化机会"
-          : config.followUpCount > 4
-          ? "减少到2次复诊以内，每次都要有明确诊疗目的"
-          : "复诊设计OK，确保每次复诊都有转化触点",
-      ],
-      practiceTips: [
-        "执行性的核心：单次时长不超过45分钟，复诊2次以内，每次都是转化机会",
-        "记住：复诊不是为了「检查」，而是为了发现新的需求并推荐升级",
-        "下次练习时先看号源数，号少的门店必须做短平快套餐",
-      ],
-    },
-    commitment: {
-      summaries: {
-        excellent: "承诺设计清晰可信！原价真实、数量明确、赠品有保障感，患者信任度高。",
-        good: "承诺设计基本合理，但原价或赠品设置还有改进空间。",
-        needs_work: "承诺设计存在明显问题，原价虚高或数量模糊，有引发投诉的风险。",
-        weak: "承诺设计严重不足，可能被认定为虚假宣传或引发消费纠纷。",
-      },
-      rootCauses: [
-        config.originalPrice < totalSuggested
-          ? `原价 ¥${config.originalPrice} 低于项目建议价之和 ¥${totalSuggested}，有虚假标价嫌疑`
-          : config.originalPrice > totalSuggested * 1.5
-          ? `原价是建议价的 ${(config.originalPrice / totalSuggested).toFixed(1)} 倍，虚标太明显`
-          : "原价设置在合理范围",
-        (() => {
-          const hasQty = config.items.some((pi) => {
-            const it = getItemById(pi.itemId);
-            return it && (it.category === "filling" || it.category === "implant");
-          });
-          const qty = config.items
-            .filter((pi) => {
-              const it = getItemById(pi.itemId);
-              return it && (it.category === "filling" || it.category === "implant");
-            })
-            .reduce((s, pi) => s + pi.quantity, 0);
-          return hasQty && qty > 1
-            ? `补牙/种植共${qty}颗未标注「单颗」，患者以为全包`
-            : "数量类项目处理得当";
-        })(),
-        config.gifts.length > 0 &&
-        !config.gifts.some((g) => g.includes("质保") || g.includes("年卡") || g.includes("终身"))
-          ? "赠品缺少长期保障类项目（质保/年卡），患者安全感不足"
-          : "赠品增加了信任感",
-      ],
-      nextSteps: [
-        config.originalPrice < totalSuggested
-          ? `将原价提高到至少 ¥${totalSuggested}，最好 ¥${Math.round(totalSuggested * 1.2)}`
-          : config.originalPrice > totalSuggested * 1.5
-          ? `将原价降到 ¥${Math.round(totalSuggested * 1.3)} 以内`
-          : "原价设置合理，关注其他承诺细节",
-        (() => {
-          const hasQty = config.items.some((pi) => {
-            const it = getItemById(pi.itemId);
-            return it && (it.category === "filling" || it.category === "implant");
-          });
-          return hasQty
-            ? "在套餐名称或详情中明确标注「单颗」字样，避免纠纷"
-            : "无数量类项目风险，关注赠品可信度";
-        })(),
-      ],
-      practiceTips: [
-        "承诺性的底线：原价必须 >= 所有项目建议价之和，否则就是虚假标价",
-        "补牙/种植套餐必须标注「单颗」，这是最容易被投诉的点",
-        "下次练习加一个质保类赠品（如「1年质保」），成本不高但信任感暴增",
-      ],
-    },
+
+    if (profitMargin >= 0.3 && profitMargin <= 0.6) {
+      strengths.push(`毛利率 ${(profitMargin * 100).toFixed(0)}%，健康合理`);
+    }
+    if (priceInRange) {
+      strengths.push(`活动价 ¥${config.activityPrice} 在理想区间内`);
+    }
+    if (notLosing) {
+      strengths.push("价格覆盖成本，不会亏本");
+    }
+
+    if (!notLosing) {
+      issues.push(`活动价低于成本 ¥${totalCost}，每单亏损`);
+      nextSteps.push(
+        `把活动价提到至少 ¥${Math.round(totalCost * 1.2)}，先保证不亏本`
+      );
+    } else if (profitMargin < 0.2) {
+      issues.push(
+        `毛利率仅 ${(profitMargin * 100).toFixed(0)}%，覆盖不了固定成本`
+      );
+      if (config.activityPrice < level.idealPriceRange.min) {
+        nextSteps.push(
+          `提到 ¥${level.idealPriceRange.min} 左右，匹配场景定位`
+        );
+      } else {
+        nextSteps.push("考虑精简高成本项目，或替换为高性价比项目");
+      }
+    }
+
+    if (profitMargin > 1) {
+      issues.push("毛利率超过100%，价格虚高容易劝退患者");
+      nextSteps.push(
+        `降到 ¥${Math.round(totalCost * 2)} 左右更有吸引力`
+      );
+    }
+
+    if (!priceInRange && status !== "redesign") {
+      if (config.activityPrice < level.idealPriceRange.min * 0.9) {
+        issues.push("价格偏低，拉低了门诊定位");
+      } else if (config.activityPrice > level.idealPriceRange.max * 1.1) {
+        issues.push("价格偏高，超出目标患者消费力");
+      }
+    }
+
+    if (status === "maintain") {
+      nextSteps = [
+        "当前利润结构很健康，可以尝试在保持毛利率的前提下增加1个高感知价值的小项目",
+        "挑战：试着把价格调高5%同时增加一个赠品，看看患者感知价值会不会提升",
+      ];
+    }
+  }
+
+  if (goal === "clarity") {
+    const itemCountGood = itemCount >= 2 && itemCount <= 3;
+    const discountGood = discount >= 0.4 && discount <= 0.65;
+    const giftGood = config.gifts.length >= 1 && config.gifts.length <= 2;
+
+    if (itemCountGood && discountGood && giftGood) {
+      status = "maintain";
+      statusLabel = "保持优势";
+    } else if (itemCount > 0 && discount > 0.2) {
+      if (status === "redesign") {
+        status = "tweak";
+        statusLabel = "微调优化";
+      }
+    } else {
+      status = "redesign";
+      statusLabel = "重新设计";
+    }
+
+    if (itemCountGood) {
+      strengths.push(`${itemCount}个核心项目，患者好记好理解`);
+    }
+    if (discountGood) {
+      strengths.push(
+        `${(discount * 10).toFixed(1)} 折优惠力度，一眼就觉得值`
+      );
+    }
+    if (giftGood) {
+      strengths.push(`${config.gifts.length}个赠品，有「占便宜」的感觉`);
+    }
+
+    if (itemCount === 0) {
+      issues.push("套餐是空的，什么项目都没有");
+      nextSteps.push("先选2-3个核心项目搭出套餐骨架");
+    } else if (itemCount > 4) {
+      issues.push(`${itemCount}个项目太多，信息过载记不住`);
+      nextSteps.push("精简到2-3个核心项目，其余做升级选项");
+    }
+
+    if (config.originalPrice <= config.activityPrice) {
+      issues.push("原价没高于活动价，完全没有优惠感");
+      nextSteps.push(
+        `把原价设到 ¥${Math.round(config.activityPrice * 2)} 左右`
+      );
+    } else if (discount < 0.3) {
+      issues.push("折扣力度太小，吸引不了注意力");
+      nextSteps.push("做到5-6折是最有吸引力的区间");
+    }
+
+    if (config.gifts.length === 0 && status !== "redesign") {
+      issues.push("没有赠品，少了「惊喜感」");
+      nextSteps.push("加1个低成本但感知价值高的赠品（如口腔检查、质保等）");
+    } else if (config.gifts.length > 3) {
+      issues.push(`${config.gifts.length}个赠品太多，反而分散注意力`);
+      nextSteps.push("精选1-2个最有价值的赠品就够了");
+    }
+
+    if (status === "maintain") {
+      nextSteps = [
+        "当前呈现非常清晰！可以试着给套餐起一个更有记忆点的名字",
+        "挑战：用一句话总结套餐的核心卖点，看能不能在3秒内让患者动心",
+      ];
+    }
+  }
+
+  if (goal === "executability") {
+    const durationGood = totalDuration >= 20 && totalDuration <= 60;
+    const followUpGood = config.followUpCount >= 1 && config.followUpCount <= 2;
+
+    if (durationGood && followUpGood) {
+      status = "maintain";
+      statusLabel = "保持优势";
+    } else if (totalDuration > 0 && totalDuration <= 90) {
+      if (status === "redesign") {
+        status = "tweak";
+        statusLabel = "微调优化";
+      }
+    } else {
+      status = "redesign";
+      statusLabel = "重新设计";
+    }
+
+    if (durationGood) {
+      strengths.push(`单次${totalDuration}分钟，接诊效率高`);
+    }
+    if (followUpGood) {
+      strengths.push(`${config.followUpCount}次复诊，给医生留足转化空间`);
+    }
+
+    if (totalDuration === 0) {
+      issues.push("没有项目，无法评估执行性");
+      nextSteps.push("先选择项目再看执行性建议");
+    } else if (totalDuration > 60) {
+      issues.push(`总时长${totalDuration}分钟，一个上午做不了几单`);
+      nextSteps.push("把长项目拆到复诊，单次控制在45分钟内");
+    }
+
+    if (config.followUpCount === 0 && status !== "redesign") {
+      issues.push("没有复诊，患者做完就走浪费二次销售机会");
+      nextSteps.push("设置1次复诊，给医生创造跟进和推荐升级的机会");
+    } else if (config.followUpCount > 3) {
+      issues.push(`${config.followUpCount}次复诊太多，患者依从性差`);
+      nextSteps.push("减到2次以内，每次都要有明确诊疗目的");
+    }
+
+    if (status === "maintain") {
+      nextSteps = [
+        "执行性已经很好了，可以研究一下怎么在复诊环节设计升级方案",
+        "挑战：如果号源紧张（比如只有平时一半），你会怎么缩短套餐时长同时不降低价值感？",
+      ];
+    }
+  }
+
+  if (goal === "commitment") {
+    const originalPriceReasonable =
+      config.originalPrice >= totalSuggested &&
+      config.originalPrice <= totalSuggested * 1.4;
+    const qtyClear = !hasQtyItems;
+    const hasTrustGift = config.gifts.some(
+      (g) => g.includes("质保") || g.includes("年卡") || g.includes("终身")
+    );
+
+    if (originalPriceReasonable && (qtyClear || hasTrustGift)) {
+      status = "maintain";
+      statusLabel = "保持优势";
+    } else if (
+      config.originalPrice >= totalSuggested * 0.8 &&
+      config.originalPrice <= totalSuggested * 2
+    ) {
+      if (status === "redesign") {
+        status = "tweak";
+        statusLabel = "微调优化";
+      }
+    } else {
+      status = "redesign";
+      statusLabel = "重新设计";
+    }
+
+    if (originalPriceReasonable) {
+      strengths.push("原价真实可信，不虚标也不偏低");
+    }
+    if (qtyClear) {
+      strengths.push("没有数量模糊的项目，不会引起误解");
+    }
+    if (hasTrustGift) {
+      strengths.push("有质保/年卡类赠品，增加患者信任感");
+    }
+
+    if (config.originalPrice < totalSuggested) {
+      issues.push(
+        `原价 ¥${config.originalPrice} 低于项目建议价 ¥${totalSuggested}，有虚假标价风险`
+      );
+      nextSteps.push(
+        `提到 ¥${Math.round(totalSuggested * 1.1)} 以上更合规可信`
+      );
+    } else if (config.originalPrice > totalSuggested * 1.5) {
+      issues.push(
+        `原价是建议价的 ${(config.originalPrice / totalSuggested).toFixed(1)} 倍，虚标太明显`
+      );
+      nextSteps.push(
+        `降到 ¥${Math.round(totalSuggested * 1.3)} 以内更真实`
+      );
+    }
+
+    if (hasQtyItems && status !== "redesign") {
+      issues.push("补牙/种植类项目未标注「单颗」，患者可能以为全包");
+      nextSteps.push("在套餐名称或详情里明确标注「单颗」字样");
+    }
+
+    if (!hasTrustGift && status === "tweak") {
+      issues.push("缺少长期保障类赠品，患者安全感不足");
+      nextSteps.push("加一个「1年质保」类的赠品，成本不高但信任度大增");
+    }
+
+    if (status === "maintain") {
+      nextSteps = [
+        "承诺感已经做得很扎实了，可以研究怎么在不增加成本的前提下进一步提升信任",
+        "挑战：如果套餐里有补牙/种植这类数量敏感的项目，你会怎么设计让患者觉得透明可信？",
+      ];
+    }
+  }
+
+  const summaryText: Record<GoalCoaching["status"], string> = {
+    maintain: "这个目标做得非常棒，核心要素都掌握了，继续保持这个水准！",
+    tweak: "方向是对的，但还有一些细节可以优化，微调一下就能更上一层楼。",
+    redesign: "这个目标的核心逻辑还需要重新梳理，建议从基础概念开始重新设计。",
   };
 
-  const data = coachingData[goal];
+  const finalVerdictLabel =
+    status === "maintain"
+      ? "优秀"
+      : status === "tweak"
+      ? "良好"
+      : verdictLabel;
+  const finalVerdict: GoalCoaching["verdict"] =
+    status === "maintain"
+      ? "excellent"
+      : status === "tweak" && verdict === "weak"
+      ? "needs_work"
+      : verdict;
+
   return {
     goal,
     score,
-    verdict,
-    verdictLabel,
-    summary: data.summaries[verdict],
-    rootCause: data.rootCauses.filter((c) => !c.endsWith("合理") && !c.endsWith("得当") && !c.endsWith("OK") && c !== "赠品增加了信任感" && !c.includes("合理区间") && !c.includes("合理范围")).join("；") || "整体表现不错，继续保持",
-    nextStep: data.nextSteps.filter((s) => !s.includes("OK")).join("；") || "当前维度已经做得不错，可以尝试挑战更高分数",
-    practiceTip: data.practiceTips.join("；"),
+    verdict: finalVerdict,
+    verdictLabel: finalVerdictLabel,
+    status,
+    statusLabel,
+    summary: summaryText[status],
+    strengths,
+    rootCause:
+      issues.length > 0
+        ? issues.join("；")
+        : "整体表现优秀，没有明显短板",
+    nextStep:
+      nextSteps.length > 0
+        ? nextSteps.join("；")
+        : "当前已经做得很好，尝试挑战更高难度吧",
+    practiceTip: generatePracticeTip(goal, status),
   };
+}
+
+function generatePracticeTip(
+  goal: Exclude<TrainingGoal, "none">,
+  status: GoalCoaching["status"]
+): string {
+  const tips: Record<Exclude<TrainingGoal, "none">, Record<GoalCoaching["status"], string>> = {
+    profit: {
+      maintain: "利润训练的高阶心法：不是越贵越好，而是在患者感知价值和诊所利润之间找到黄金平衡点。",
+      tweak: "记住三个数：成本价（保底线）、理想价（目标位）、天花板价（上限），每次练习前先在心里过一遍。",
+      redesign: "利润训练的基础公式：活动价 = 成本 x (1.5~2.5)。先保本，再谈优化；先会走，再学跑。",
+    },
+    clarity: {
+      maintain: "易懂性的高阶心法：减法思维。每多加一个项目，核心价值就被稀释一分。少即是多。",
+      tweak: "黄金法则：3个以内项目 + 5-6折 + 1-2个赠品 = 最清晰的套餐。逐项对照检查。",
+      redesign: "易懂性训练从「一句话说清楚」开始。如果一句话说不清楚套餐值在哪，说明项目太多了。",
+    },
+    executability: {
+      maintain: "执行性的高阶心法：每一次复诊都是一次转化机会，不是为了「检查」，而是为了发现新需求。",
+      tweak: "记住两个数：单次45分钟以内，复诊2次以内。超过的都要想办法优化。",
+      redesign: "执行性训练从「站在医生角度想」开始。如果你是接诊医生，这个套餐你愿意接吗？",
+    },
+    commitment: {
+      maintain: "承诺感的高阶心法：信任不是靠嘴说的，是靠具体、可验证的细节一点点建立的。",
+      tweak: "记住三条底线：原价不虚标、数量不模糊、承诺有保障。逐条过一遍就不会出大问题。",
+      redesign: "承诺感训练从「不忽悠」开始。站在患者角度想想，这个套餐你自己信不信？",
+    },
+  };
+  return tips[goal][status];
 }

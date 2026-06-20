@@ -17,6 +17,10 @@ import {
   Star,
   AlertCircle,
   CheckCircle2,
+  MessageSquare,
+  TrendingDown,
+  TrendingUp,
+  Zap,
 } from "lucide-react";
 import { getLevelById } from "@/data/levels";
 import { levels } from "@/data/levels";
@@ -252,14 +256,25 @@ export default function Review() {
                   </CompareRow>
 
                   {playerLatest && (
-                    <div className="pt-2 border-t border-dental-100">
-                      <p className="text-xs font-medium text-dental-700 mb-1">
+                    <div className="pt-2 border-t border-dental-100 space-y-2">
+                      <p className="text-xs font-medium text-dental-700">
                         你的薄弱维度：
                       </p>
                       <p className="text-xs text-slate-600">
                         {playerLatest.score.topPriorityLabel}（
                         {playerLatest.score[playerLatest.score.topPriority]}分）
                       </p>
+                      {playerLatest.note && (
+                        <div className="pt-2 border-t border-dental-100/60">
+                          <p className="text-[10px] font-medium text-dental-600 mb-1 flex items-center gap-1">
+                            <MessageSquare className="w-3 h-3" />
+                            我的备注
+                          </p>
+                          <p className="text-xs text-slate-600 bg-white/60 rounded-lg p-2">
+                            {playerLatest.note}
+                          </p>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -447,6 +462,72 @@ export default function Review() {
             </div>
           </div>
         </div>
+
+        {/* Key Differences Summary */}
+        {playerLatest && (
+          <div className="bg-white rounded-2xl card-shadow overflow-hidden animate-fade-in">
+            <div className="bg-gradient-to-r from-violet-500 to-purple-600 px-6 py-4">
+              <h2 className="font-display text-xl font-bold text-white flex items-center gap-2">
+                <Zap className="w-5 h-5" />
+                关键差异总结
+              </h2>
+              <p className="text-white/80 text-sm">
+                看清和优秀方案的差距，以及你比错误方案好在哪里
+              </p>
+            </div>
+            <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Gap vs Good */}
+              <div className="p-4 rounded-xl bg-mint-50 border border-mint-100">
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="w-8 h-8 rounded-lg bg-mint-500 text-white flex items-center justify-center">
+                    <TrendingDown className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-mint-800">
+                      和优秀方案比，差在哪
+                    </p>
+                    <p className="text-[10px] text-mint-600">
+                      总分差 {playerLatest.score.total - 90} 分（优秀约90分水平）
+                    </p>
+                  </div>
+                </div>
+                <ul className="space-y-1.5">
+                  {analyzeGapVsGood(playerLatest, content.goodCase).map((item, i) => (
+                    <li key={i} className="flex items-start gap-1.5 text-xs text-mint-800">
+                      <span className="w-1.5 h-1.5 rounded-full bg-mint-400 mt-1.5 flex-shrink-0" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Advantage vs Bad */}
+              <div className="p-4 rounded-xl bg-rose-50 border border-rose-100">
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="w-8 h-8 rounded-lg bg-rose-500 text-white flex items-center justify-center">
+                    <TrendingUp className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-rose-800">
+                      比错误方案好在哪
+                    </p>
+                    <p className="text-[10px] text-rose-600">
+                      总分领先 {playerLatest.score.total - 40} 分（错误约40分水平）
+                    </p>
+                  </div>
+                </div>
+                <ul className="space-y-1.5">
+                  {analyzeAdvantageVsBad(playerLatest, content.badCase).map((item, i) => (
+                    <li key={i} className="flex items-start gap-1.5 text-xs text-rose-800">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-rose-500 mt-0.5 flex-shrink-0" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Scripts Comparison */}
         <div className="bg-white rounded-2xl card-shadow overflow-hidden animate-fade-in">
@@ -1014,4 +1095,168 @@ function generateBadScript(type: "opening" | "value" | "objection" | "closing"):
     closing: "赶紧买吧，再不买就没了，你看别人都抢着要，别墨迹了行不行？",
   };
   return map[type];
+}
+
+interface ReviewCase {
+  package: string[];
+  price: { original: number; activity: number };
+  gifts: string[];
+  followUps: number;
+}
+
+function analyzeGapVsGood(player: PlayerAttempt, good: ReviewCase): string[] {
+  const gaps: string[] = [];
+  const playerItemCount = player.packageConfig.items.reduce(
+    (s, i) => s + i.quantity,
+    0
+  );
+  const goodItemCount = good.package.length;
+  const playerDiscount =
+    player.packageConfig.originalPrice > 0
+      ? (1 -
+          player.packageConfig.activityPrice /
+            player.packageConfig.originalPrice) *
+        10
+      : 0;
+  const goodDiscount =
+    (1 - good.price.activity / good.price.original) * 10;
+
+  const priceDiff = Math.abs(
+    player.packageConfig.activityPrice - good.price.activity
+  );
+  if (priceDiff > good.price.activity * 0.2) {
+    if (player.packageConfig.activityPrice < good.price.activity) {
+      gaps.push(
+        `活动价 ¥${player.packageConfig.activityPrice} 比优秀方案低 ¥${
+          good.price.activity - player.packageConfig.activityPrice
+        }，可能牺牲了利润空间`
+      );
+    } else {
+      gaps.push(
+        `活动价 ¥${player.packageConfig.activityPrice} 比优秀方案高 ¥${
+          player.packageConfig.activityPrice - good.price.activity
+        }，可能影响转化率`
+      );
+    }
+  }
+
+  if (Math.abs(playerItemCount - goodItemCount) >= 2) {
+    if (playerItemCount > goodItemCount) {
+      gaps.push(
+        `${playerItemCount}个项目比优秀方案多 ${
+          playerItemCount - goodItemCount
+        }个，信息可能不够聚焦`
+      );
+    } else {
+      gaps.push(
+        `${playerItemCount}个项目比优秀方案少 ${
+          goodItemCount - playerItemCount
+        }个，价值感可能不够`
+      );
+    }
+  }
+
+  if (
+    player.packageConfig.gifts.length !== good.gifts.length &&
+    good.gifts.length > 0
+  ) {
+    if (player.packageConfig.gifts.length < good.gifts.length) {
+      gaps.push(
+        `赠品比优秀方案少 ${
+          good.gifts.length - player.packageConfig.gifts.length
+        }个，吸引力可以再加强`
+      );
+    }
+  }
+
+  if (
+    player.packageConfig.followUpCount !== good.followUps &&
+    good.followUps > 0
+  ) {
+    if (player.packageConfig.followUpCount < good.followUps) {
+      gaps.push(
+        `${player.packageConfig.followUpCount}次复诊比优秀方案少，错失了二次转化机会`
+      );
+    }
+  }
+
+  const discountDiff = Math.abs(playerDiscount - goodDiscount);
+  if (discountDiff > 1.5 && playerDiscount > 0) {
+    gaps.push(
+      `${playerDiscount.toFixed(1)}折的优惠力度和优秀方案的 ${goodDiscount.toFixed(1)}折有差距`
+    );
+  }
+
+  const weakDims: { key: "profit" | "clarity" | "executability" | "commitment"; label: string }[] = [
+    { key: "profit", label: "利润合理性" },
+    { key: "clarity", label: "患者易懂性" },
+    { key: "executability", label: "医生可执行性" },
+    { key: "commitment", label: "承诺清晰度" },
+  ];
+  const weakDim = weakDims.find((d) => player.score[d.key] < 70);
+  if (weakDim) {
+    gaps.push(
+      `${weakDim.label}只有 ${player.score[weakDim.key]}分，是主要失分点`
+    );
+  }
+
+  if (gaps.length === 0) {
+    gaps.push("整体和优秀方案很接近，继续保持！可以尝试挑战更高难度");
+  }
+
+  return gaps.slice(0, 4);
+}
+
+function analyzeAdvantageVsBad(
+  player: PlayerAttempt,
+  bad: ReviewCase
+): string[] {
+  const advantages: string[] = [];
+  const playerItemCount = player.packageConfig.items.reduce(
+    (s, i) => s + i.quantity,
+    0
+  );
+  const badItemCount = bad.package.length;
+
+  if (player.score.total > 50) {
+    advantages.push(
+      `总分 ${player.score.total} 分明显高于错误方案的约40分水平`
+    );
+  }
+
+  if (
+    player.packageConfig.originalPrice > player.packageConfig.activityPrice &&
+    bad.price.original <= bad.price.activity
+  ) {
+    advantages.push("设置了合理的原价-活动价差额，有真实的优惠感");
+  }
+
+  if (playerItemCount > 0 && playerItemCount <= 4) {
+    advantages.push(`${playerItemCount}个项目数量适中，不像错误方案那样混乱`);
+  }
+
+  if (
+    player.packageConfig.followUpCount > 0 &&
+    player.packageConfig.followUpCount <= 3
+  ) {
+    advantages.push("有复诊设计，给医生留了跟进和转化的空间");
+  }
+
+  if (player.packageConfig.gifts.length > 0 && bad.gifts.length === 0) {
+    advantages.push("有赠品增加吸引力，错误方案完全没有赠品");
+  }
+
+  if (player.score.commitment >= 60) {
+    advantages.push("承诺清晰度做得不错，减少了消费纠纷的风险");
+  }
+
+  if (player.score.profit >= 50) {
+    advantages.push("利润设计在合理范围，不会像错误方案那样亏本或虚高");
+  }
+
+  if (advantages.length === 0) {
+    advantages.push("还需要继续努力，目前和错误方案拉开的差距不大");
+  }
+
+  return advantages.slice(0, 4);
 }

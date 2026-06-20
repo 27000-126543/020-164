@@ -1,6 +1,6 @@
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from "recharts";
 import type { ScoreResult, AdjustmentSuggestion, TrainingGoal, GoalCoaching } from "@/types";
-import { TrendingUp, Eye, Stethoscope, ShieldCheck, Lightbulb, ArrowRight, Zap, Target, Award, AlertTriangle, BookOpen, ChevronRight } from "lucide-react";
+import { TrendingUp, Eye, Stethoscope, ShieldCheck, Lightbulb, ArrowRight, Zap, Target, Award, AlertTriangle, BookOpen, ChevronRight, ThumbsUp, CheckCircle2, Settings, RefreshCw } from "lucide-react";
 
 interface Props {
   score: ScoreResult;
@@ -297,8 +297,15 @@ const VERDICT_STYLES: Record<GoalCoaching["verdict"], { bg: string; border: stri
   weak: { bg: "bg-gradient-to-r from-red-50 to-rose-50", border: "border-red-300", icon: "text-red-600", badge: "bg-red-500", badgeText: "薄弱" },
 };
 
+const STATUS_STYLES: Record<GoalCoaching["status"], { bg: string; text: string; icon: React.ReactNode }> = {
+  maintain: { bg: "bg-mint-100", text: "text-mint-700", icon: <CheckCircle2 className="w-3.5 h-3.5" /> },
+  tweak: { bg: "bg-dental-100", text: "text-dental-700", icon: <Settings className="w-3.5 h-3.5" /> },
+  redesign: { bg: "bg-rose-100", text: "text-rose-700", icon: <RefreshCw className="w-3.5 h-3.5" /> },
+};
+
 function GoalCoachingCard({ coaching }: { coaching: GoalCoaching }) {
   const style = VERDICT_STYLES[coaching.verdict];
+  const statusStyle = STATUS_STYLES[coaching.status];
   const goalLabels: Record<string, string> = {
     profit: "利润合理性",
     clarity: "患者易懂性",
@@ -315,12 +322,16 @@ function GoalCoachingCard({ coaching }: { coaching: GoalCoaching }) {
               <Target className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <p className="font-bold text-slate-800 text-sm">
                   🎯 {goalLabels[coaching.goal]} 专项点评
                 </p>
                 <span className={`text-xs px-2 py-0.5 rounded-full text-white font-bold ${style.badge}`}>
                   {coaching.verdictLabel}
+                </span>
+                <span className={`text-xs px-2 py-0.5 rounded-full font-bold flex items-center gap-1 ${statusStyle.bg} ${statusStyle.text}`}>
+                  {statusStyle.icon}
+                  {coaching.statusLabel}
                 </span>
               </div>
               <p className="text-xs text-slate-500">
@@ -337,11 +348,28 @@ function GoalCoachingCard({ coaching }: { coaching: GoalCoaching }) {
           </p>
         </div>
 
-        {coaching.rootCause && (
+        {coaching.strengths.length > 0 && (
+          <div className="space-y-1.5">
+            <p className="text-xs font-bold text-mint-700 flex items-center gap-1">
+              <ThumbsUp className="w-3.5 h-3.5" />
+              做得好的地方
+            </p>
+            <div className="space-y-1">
+              {coaching.strengths.map((s, i) => (
+                <div key={i} className="flex items-start gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-mint-400 mt-1.5 flex-shrink-0" />
+                  <p className="text-xs text-mint-700 leading-relaxed">{s}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {coaching.status !== "maintain" && coaching.rootCause && (
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
             <div>
-              <p className="text-xs font-bold text-amber-800 mb-0.5">短板原因</p>
+              <p className="text-xs font-bold text-amber-800 mb-0.5">需要改进</p>
               <p className="text-xs text-amber-700 leading-relaxed">{coaching.rootCause}</p>
             </div>
           </div>
@@ -351,7 +379,9 @@ function GoalCoachingCard({ coaching }: { coaching: GoalCoaching }) {
           <div className="flex items-start gap-2.5">
             <ChevronRight className="w-4 h-4 text-dental-500 flex-shrink-0 mt-0.5" />
             <div>
-              <p className="text-xs font-bold text-dental-800 mb-0.5">下一步建议</p>
+              <p className="text-xs font-bold text-dental-800 mb-0.5">
+                {coaching.status === "maintain" ? "进阶挑战" : coaching.status === "tweak" ? "下一步调整" : "重做方向"}
+              </p>
               <p className="text-xs text-dental-700 leading-relaxed">{coaching.nextStep}</p>
             </div>
           </div>
@@ -361,7 +391,7 @@ function GoalCoachingCard({ coaching }: { coaching: GoalCoaching }) {
           <div className="flex items-start gap-2.5 pt-2 border-t border-slate-200/60">
             <BookOpen className="w-4 h-4 text-violet-500 flex-shrink-0 mt-0.5" />
             <div>
-              <p className="text-xs font-bold text-violet-800 mb-0.5">练习心得</p>
+              <p className="text-xs font-bold text-violet-800 mb-0.5">教练心得</p>
               <p className="text-xs text-violet-600 leading-relaxed">{coaching.practiceTip}</p>
             </div>
           </div>

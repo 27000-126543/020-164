@@ -88,7 +88,7 @@ export default function Home() {
       </section>
 
       <section className="container px-6 mt-10">
-        <TrainingRecordPanel />
+        <TrainingRecordPanel showLevelFilter />
       </section>
 
       <section className="container px-6 mt-10">
