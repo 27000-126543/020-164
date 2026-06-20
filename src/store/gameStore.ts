@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { Level, PackageConfig, PlayerAttempt, ScoreResult, LevelDraft } from "@/types";
+import type { Level, PackageConfig, PlayerAttempt, ScoreResult, LevelDraft, TrainingGoal } from "@/types";
 import { levels } from "@/data/levels";
 
 const defaultPackage: PackageConfig = {
@@ -48,6 +48,14 @@ function getDefaultPackageForLevel(level: Level): PackageConfig {
   };
 }
 
+export type GoalBestRecord = {
+  levelId: string;
+  goal: TrainingGoal;
+  bestScore: number;
+  bestAttemptId?: string;
+  updatedAt: number;
+};
+
 interface GameState {
   currentLevelId: string | null;
   packageConfig: PackageConfig;
@@ -55,6 +63,8 @@ interface GameState {
   attempts: PlayerAttempt[];
   completedLevels: string[];
   drafts: Record<string, LevelDraft>;
+  trainingGoal: TrainingGoal;
+  goalBestRecords: GoalBestRecord[];
 
   setCurrentLevel: (levelId: string) => void;
   resetPackage: (level?: Level) => void;
@@ -67,13 +77,18 @@ interface GameState {
   toggleGift: (gift: string) => void;
   setFollowUpCount: (count: number) => void;
   setLastScore: (score: ScoreResult | null) => void;
+  setTrainingGoal: (goal: TrainingGoal) => void;
   saveAttempt: (attempt: PlayerAttempt) => void;
+  toggleFavorite: (attemptId: string) => void;
+  updateAttemptNote: (attemptId: string, note: string) => void;
   markLevelCompleted: (levelId: string) => void;
   saveDraft: (levelId: string) => void;
   loadDraft: (levelId: string) => void;
   loadAttemptAsDraft: (attempt: PlayerAttempt) => void;
   deleteDraft: (levelId: string) => void;
   getAttemptsForLevel: (levelId: string) => PlayerAttempt[];
+  getFavoriteAttemptsForLevel: (levelId: string) => PlayerAttempt[];
+  getGoalBest: (levelId: string, goal: TrainingGoal) => GoalBestRecord | undefined;
 }
 
 export const useGameStore = create<GameState>((set, get) => ({
@@ -83,6 +98,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   attempts: loadFromStorage<PlayerAttempt[]>("dental-game-attempts", []),
   completedLevels: loadFromStorage<string[]>("dental-game-completed", []),
   drafts: loadFromStorage<Record<string, LevelDraft>>("dental-game-drafts", {}),
+  trainingGoal: loadFromStorage<TrainingGoal>("dental-training-goal", "none"),
+  goalBestRecords: loadFromStorage<GoalBestRecord[]>("dental-goal-best", []),
 
   setCurrentLevel: (levelId) => {
     const level = levels.find((l) => l.id === levelId);
@@ -114,6 +131,9 @@ export const useGameStore = create<GameState>((set, get) => ({
     } else {
       set({ packageConfig: { ...defaultPackage }, lastScore: null });
     }
+    if (get().currentLevelId) {
+      get().saveDraft(get().currentLevelId!);
+    }
   },
 
   loadPackage: (config) => {
@@ -121,6 +141,9 @@ export const useGameStore = create<GameState>((set, get) => ({
       packageConfig: deepClonePackage(config),
       lastScore: null,
     });
+    if (get().currentLevelId) {
+      get().saveDraft(get().currentLevelId!);
+    }
   },
 
   addItem: (itemId) => {
@@ -227,8 +250,57 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   setLastScore: (score) => set({ lastScore: score }),
 
+  setTrainingGoal: (goal) => {
+    set({ trainingGoal: goal });
+    saveToStorage("dental-training-goal", goal);
+  },
+
   saveAttempt: (attempt) => {
     const attempts = [attempt, ...get().attempts].slice(0, 100);
+    saveToStorage("dental-game-attempts", attempts);
+
+    if (attempt.trainingGoal && attempt.trainingGoal !== "none") {
+      const records = [...get().goalBestRecords];
+      const idx = records.findIndex(
+        (r) => r.levelId === attempt.levelId && r.goal === attempt.trainingGoal
+      );
+      if (idx >= 0) {
+        if (attempt.score.total > records[idx].bestScore) {
+          records[idx] = {
+            ...records[idx],
+            bestScore: attempt.score.total,
+            bestAttemptId: attempt.id,
+            updatedAt: Date.now(),
+          };
+        }
+      } else {
+        records.push({
+          levelId: attempt.levelId,
+          goal: attempt.trainingGoal,
+          bestScore: attempt.score.total,
+          bestAttemptId: attempt.id,
+          updatedAt: Date.now(),
+        });
+      }
+      saveToStorage("dental-goal-best", records);
+      set({ attempts, goalBestRecords: records });
+    } else {
+      set({ attempts });
+    }
+  },
+
+  toggleFavorite: (attemptId) => {
+    const attempts = get().attempts.map((a) =>
+      a.id === attemptId ? { ...a, favorited: !a.favorited } : a
+    );
+    saveToStorage("dental-game-attempts", attempts);
+    set({ attempts });
+  },
+
+  updateAttemptNote: (attemptId, note) => {
+    const attempts = get().attempts.map((a) =>
+      a.id === attemptId ? { ...a, note } : a
+    );
     saveToStorage("dental-game-attempts", attempts);
     set({ attempts });
   },
@@ -280,5 +352,15 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   getAttemptsForLevel: (levelId) => {
     return get().attempts.filter((a) => a.levelId === levelId);
+  },
+
+  getFavoriteAttemptsForLevel: (levelId) => {
+    return get().attempts.filter((a) => a.levelId === levelId && a.favorited);
+  },
+
+  getGoalBest: (levelId, goal) => {
+    return get().goalBestRecords.find(
+      (r) => r.levelId === levelId && r.goal === goal
+    );
   },
 }));

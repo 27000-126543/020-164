@@ -38,6 +38,11 @@ import {
   Package,
   Box,
   Layers,
+  Target,
+  TrendingUp,
+  Award,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { getLevelById } from "@/data/levels";
 import { items, getItemById, categoryLabels, categoryColors } from "@/data/items";
@@ -45,7 +50,8 @@ import { useGameStore } from "@/store/gameStore";
 import { calculateScore } from "@/utils/scoring";
 import ScorePanel from "@/components/ScorePanel";
 import HistoryPanel from "@/components/HistoryPanel";
-import type { PlayerAttempt, AdjustmentSuggestion } from "@/types";
+import type { PlayerAttempt, AdjustmentSuggestion, TrainingGoal } from "@/types";
+import { TRAINING_GOAL_LABELS, TRAINING_GOAL_HINTS } from "@/types";
 
 export default function LevelGame() {
   const { id } = useParams<{ id: string }>();
@@ -56,6 +62,10 @@ export default function LevelGame() {
   const lastScore = useGameStore((s) => s.lastScore);
   const drafts = useGameStore((s) => s.drafts);
   const currentLevelId = useGameStore((s) => s.currentLevelId);
+  const trainingGoal = useGameStore((s) => s.trainingGoal);
+  const goalBestRecords = useGameStore((s) => s.goalBestRecords);
+  const setTrainingGoal = useGameStore((s) => s.setTrainingGoal);
+  const getGoalBest = useGameStore((s) => s.getGoalBest);
   const addItem = useGameStore((s) => s.addItem);
   const removeItem = useGameStore((s) => s.removeItem);
   const setItemQuantity = useGameStore((s) => s.setItemQuantity);
@@ -144,6 +154,7 @@ export default function LevelGame() {
       packageConfig: { ...packageConfig },
       score,
       createdAt: Date.now(),
+      trainingGoal,
     };
     saveAttempt(attempt);
 
@@ -207,7 +218,7 @@ export default function LevelGame() {
   return (
     <div className="min-h-screen pb-20">
       <div className="bg-gradient-to-r from-dental-600 via-dental-500 to-mint-500 text-white">
-        <div className="container px-6 py-8">
+        <div className="container px-6 py-8 space-y-5">
           <div className="flex items-start justify-between">
             <div>
               <p className="text-white/80 text-sm mb-1">
@@ -229,6 +240,75 @@ export default function LevelGame() {
               <RefreshCw className="w-4 h-4" />
               重置方案
             </button>
+          </div>
+
+          {/* Training Goal Selector */}
+          <div className="rounded-2xl bg-white/10 backdrop-blur-sm p-4">
+            <div className="flex items-start justify-between flex-wrap gap-3 mb-3">
+              <div className="flex items-center gap-2">
+                <Target className="w-4 h-4 text-white/90" />
+                <p className="text-sm font-medium text-white">本次训练目标</p>
+              </div>
+              {trainingGoal !== "none" && (
+                <div className="flex items-center gap-2 text-xs text-white/90 bg-amber-400/20 px-2.5 py-1 rounded-lg">
+                  <Award className="w-3.5 h-3.5" />
+                  <span>
+                    本目标最佳：
+                    <span className="font-bold ml-0.5">
+                      {(getGoalBest(level.id, trainingGoal)?.bestScore ?? 0)}分
+                    </span>
+                  </span>
+                </div>
+              )}
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+              {(
+                [
+                  "none",
+                  "profit",
+                  "clarity",
+                  "executability",
+                  "commitment",
+                ] as TrainingGoal[]
+              ).map((goal) => {
+                const active = trainingGoal === goal;
+                const best = getGoalBest(level.id, goal);
+                return (
+                  <button
+                    key={goal}
+                    onClick={() => setTrainingGoal(goal)}
+                    className={`p-2.5 rounded-xl text-left transition-all border-2 ${
+                      active
+                        ? "bg-white border-white text-dental-700 shadow-lg scale-[1.02]"
+                        : "bg-white/5 border-white/20 text-white/90 hover:bg-white/15 hover:border-white/30"
+                    }`}
+                  >
+                    <p
+                      className={`text-xs font-bold mb-0.5 ${
+                        active ? "text-dental-700" : "text-white"
+                      }`}
+                    >
+                      {TRAINING_GOAL_LABELS[goal]}
+                    </p>
+                    {goal !== "none" && (
+                      <p
+                        className={`text-[10px] ${
+                          active ? "text-mint-600 font-bold" : "text-white/70"
+                        }`}
+                      >
+                        最佳 {best?.bestScore ?? 0} 分
+                      </p>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            {trainingGoal !== "none" && (
+              <p className="mt-3 text-xs text-white/80 flex items-start gap-2">
+                <TrendingUp className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
+                {TRAINING_GOAL_HINTS[trainingGoal]}
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -611,6 +691,7 @@ export default function LevelGame() {
               score={lastScore}
               passScore={level.passScore}
               onApplySuggestion={handleApplySuggestion}
+              trainingGoal={trainingGoal}
             />
 
             <div className="flex flex-wrap gap-4 justify-center">

@@ -1,11 +1,12 @@
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from "recharts";
-import type { ScoreResult, AdjustmentSuggestion } from "@/types";
-import { TrendingUp, Eye, Stethoscope, ShieldCheck, Lightbulb, ArrowRight, Zap } from "lucide-react";
+import type { ScoreResult, AdjustmentSuggestion, TrainingGoal } from "@/types";
+import { TrendingUp, Eye, Stethoscope, ShieldCheck, Lightbulb, ArrowRight, Zap, Target, Award } from "lucide-react";
 
 interface Props {
   score: ScoreResult;
   passScore: number;
   onApplySuggestion?: (suggestion: AdjustmentSuggestion) => void;
+  trainingGoal?: TrainingGoal;
 }
 
 const priorityConfig = {
@@ -26,7 +27,7 @@ const priorityConfig = {
   },
 };
 
-export default function ScorePanel({ score, passScore, onApplySuggestion }: Props) {
+export default function ScorePanel({ score, passScore, onApplySuggestion, trainingGoal = "none" }: Props) {
   const data = [
     { subject: "利润合理性", value: score.profit, fullMark: 100 },
     { subject: "患者易懂性", value: score.clarity, fullMark: 100 },
@@ -116,6 +117,36 @@ export default function ScorePanel({ score, passScore, onApplySuggestion }: Prop
         </div>
       </div>
 
+      {trainingGoal !== "none" && (
+        <div className="mx-6 mt-6 p-3 rounded-xl bg-gradient-to-r from-violet-50 to-purple-50 border border-violet-200 flex items-center gap-3">
+          <div className="w-9 h-9 rounded-full bg-violet-500 text-white flex items-center justify-center flex-shrink-0">
+            <Target className="w-4 h-4" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-bold text-violet-800 flex items-center gap-1.5">
+              🎯 训练目标模式：重点练
+              <span className="font-display text-lg text-violet-700">
+                {
+                  dimensions.find((d) => d.key === trainingGoal)?.label
+                }
+              </span>
+            </p>
+            <p className="text-xs text-violet-600">
+              当前目标维度得分：
+              <span className="font-bold ml-0.5 text-violet-700">
+                {
+                  dimensions.find((d) => d.key === trainingGoal)?.value
+                }
+              </span>{" "}
+              分 · 反馈会围绕这个维度更具体
+            </p>
+          </div>
+          <div className="text-right flex-shrink-0">
+            <Award className="w-6 h-6 text-violet-300" />
+          </div>
+        </div>
+      )}
+
       {lowestDim && !passed && (
         <div className="mx-6 mt-6 p-4 rounded-xl bg-gradient-to-r from-red-50 to-amber-50 border border-red-200">
           <div className="flex items-start gap-3">
@@ -139,25 +170,54 @@ export default function ScorePanel({ score, passScore, onApplySuggestion }: Prop
           <h4 className="font-bold text-slate-800 flex items-center gap-2 mb-3">
             <Lightbulb className="w-5 h-5 text-amber-500" />
             调整建议（按优先级排序）
+            {trainingGoal !== "none" && (
+              <span className="text-xs font-normal text-violet-600 bg-violet-50 px-2 py-0.5 rounded-full ml-1">
+                🎯 目标维度优先
+              </span>
+            )}
           </h4>
           <div className="space-y-3">
-            {score.suggestions.map((s) => {
-              const pc = priorityConfig[s.priority];
-              return (
-                <div
-                  key={s.id}
-                  className={`p-4 rounded-xl border ${pc.color}`}
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
-                        <span
-                          className={`text-xs px-2 py-0.5 rounded-full text-white font-medium ${pc.badgeColor}`}
-                        >
-                          {pc.label}
-                        </span>
-                        <span className="text-xs opacity-70">预计提升约 +{s.expectedGain}分</span>
-                      </div>
+            {score.suggestions
+              .slice()
+              .sort((a, b) => {
+                if (trainingGoal !== "none") {
+                  const aGoal = a.dimension === trainingGoal ? 0 : 1;
+                  const bGoal = b.dimension === trainingGoal ? 0 : 1;
+                  if (aGoal !== bGoal) return aGoal - bGoal;
+                }
+                const pOrder = { high: 0, medium: 1, low: 2 } as const;
+                if (pOrder[a.priority] !== pOrder[b.priority])
+                  return pOrder[a.priority] - pOrder[b.priority];
+                return b.expectedGain - a.expectedGain;
+              })
+              .map((s) => {
+                const pc = priorityConfig[s.priority];
+                const isGoalDim = trainingGoal !== "none" && s.dimension === trainingGoal;
+                return (
+                  <div
+                    key={s.id}
+                    className={`p-4 rounded-xl border ${
+                      isGoalDim
+                        ? "ring-2 ring-violet-400 ring-offset-1 border-violet-200 bg-violet-50/60"
+                        : pc.color
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-2 flex-wrap">
+                          <span
+                            className={`text-xs px-2 py-0.5 rounded-full text-white font-medium ${pc.badgeColor}`}
+                          >
+                            {pc.label}
+                          </span>
+                          {isGoalDim && (
+                            <span className="text-xs px-2 py-0.5 rounded-full bg-violet-500 text-white font-medium flex items-center gap-0.5">
+                              <Target className="w-3 h-3" />
+                              目标项
+                            </span>
+                          )}
+                          <span className="text-xs opacity-70">预计提升约 +{s.expectedGain}分</span>
+                        </div>
                       <p className="font-bold mb-1">{s.title}</p>
                       <p className="text-sm opacity-80 mb-1">{s.description}</p>
                       <p className="text-sm font-medium flex items-center gap-1">

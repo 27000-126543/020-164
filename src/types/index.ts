@@ -103,6 +103,23 @@ export interface ScoreFeedback {
 
 export type ScoreDimension = "profit" | "clarity" | "executability" | "commitment";
 
+export type TrainingGoal = ScoreDimension | "none";
+
+export const TRAINING_GOAL_LABELS: Record<TrainingGoal, string> = {
+  none: "综合训练",
+  profit: "重点练利润合理性",
+  clarity: "重点练患者易懂性",
+  executability: "重点练医生可执行性",
+  commitment: "重点练承诺清晰度",
+};
+
+export const TRAINING_GOAL_HINTS: Record<Exclude<TrainingGoal, "none">, string> = {
+  profit: "关注成本控制、定价区间、毛利率，确保套餐能给诊所赚钱",
+  clarity: "关注项目精简、优惠力度、呈现方式，确保患者一眼看懂觉得值",
+  executability: "关注诊疗时长、复诊设计、医生排班匹配，确保门诊能落地执行",
+  commitment: "关注原价真实性、数量明确、信任赠品，避免消费纠纷",
+};
+
 export interface AdjustmentSuggestion {
   id: string;
   dimension: ScoreDimension;
@@ -133,6 +150,9 @@ export interface PlayerAttempt {
   packageConfig: PackageConfig;
   score: ScoreResult;
   createdAt: number;
+  favorited?: boolean;
+  note?: string;
+  trainingGoal?: TrainingGoal;
 }
 
 export interface LevelDraft {

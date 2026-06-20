@@ -13,6 +13,9 @@ import {
   RefreshCw,
   Package,
   DollarSign,
+  Star,
+  AlertCircle,
+  CheckCircle2,
 } from "lucide-react";
 import { getLevelById } from "@/data/levels";
 import { levels } from "@/data/levels";
@@ -33,6 +36,9 @@ export default function Review() {
   const navigate = useNavigate();
   const level = id ? getLevelById(id) : undefined;
   const getAttemptsForLevel = useGameStore((s) => s.getAttemptsForLevel);
+  const getFavoriteAttemptsForLevel = useGameStore(
+    (s) => s.getFavoriteAttemptsForLevel
+  );
 
   if (!level) {
     return (
@@ -46,7 +52,9 @@ export default function Review() {
   const currentIdx = levels.findIndex((l) => l.id === level.id);
   const nextLevel = levels[currentIdx + 1];
   const attempts = getAttemptsForLevel(level.id);
-  const playerLatest: PlayerAttempt | undefined = attempts[0];
+  const favorites = getFavoriteAttemptsForLevel(level.id);
+  const playerLatest: PlayerAttempt | undefined = favorites[0] ?? attempts[0];
+  const usedFavorite = favorites.length > 0 && playerLatest?.id === favorites[0].id;
 
   return (
     <div className="min-h-screen pb-20">
@@ -81,8 +89,16 @@ export default function Review() {
                   <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
                     <User className="w-4 h-4 text-white" />
                   </div>
-                  <div>
-                    <h3 className="font-bold text-white text-sm">你的方案</h3>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h3 className="font-bold text-white text-sm">你的方案</h3>
+                      {usedFavorite && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-400/90 text-amber-900 flex items-center gap-0.5 font-bold">
+                          <Star className="w-3 h-3 fill-current" />
+                          收藏优先
+                        </span>
+                      )}
+                    </div>
                     {playerLatest ? (
                       <p className="text-white/80 text-xs">
                         得分 {playerLatest.score.total} 分
@@ -374,6 +390,112 @@ export default function Review() {
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Scripts Comparison */}
+        <div className="bg-white rounded-2xl card-shadow overflow-hidden animate-fade-in">
+          <div className="bg-gradient-to-r from-amber-500 to-rose-500 px-6 py-4">
+            <h2 className="font-display text-xl font-bold text-white flex items-center gap-2">
+              <MessageCircle className="w-5 h-5" />
+              话术对比
+            </h2>
+            <p className="text-white/80 text-sm">
+              开场 · 价值说明 · 异议处理 · 促单成交，四种场景看清差异
+            </p>
+          </div>
+          <div className="p-6 overflow-x-auto">
+            <div className="min-w-[900px] space-y-3">
+              {/* Header */}
+              <div className="grid grid-cols-12 gap-3 text-xs font-bold text-slate-600">
+                <div className="col-span-3 flex items-center gap-1 pl-2">
+                  <Target className="w-3.5 h-3.5" />
+                  沟通场景
+                </div>
+                <div className="col-span-3 p-2 rounded-lg bg-dental-100 text-dental-700 text-center flex items-center justify-center gap-1">
+                  <User className="w-3.5 h-3.5" />
+                  你的方案（建议话术）
+                </div>
+                <div className="col-span-3 p-2 rounded-lg bg-mint-100 text-mint-700 text-center flex items-center justify-center gap-1">
+                  <ThumbsUp className="w-3.5 h-3.5" />
+                  优秀方案话术
+                </div>
+                <div className="col-span-3 p-2 rounded-lg bg-rose-100 text-rose-700 text-center flex items-center justify-center gap-1">
+                  <ThumbsDown className="w-3.5 h-3.5" />
+                  常见错误话术
+                </div>
+              </div>
+
+              {/* Opening */}
+              <ScriptRow
+                label="开场破冰"
+                icon={<Sparkles className="w-4 h-4" />}
+                playerScript={
+                  playerLatest
+                    ? generatePlayerOpening(level.title, playerLatest.packageConfig.activityPrice)
+                    : "先提交方案，系统会根据你的方案特点给出建议话术"
+                }
+                goodScript={content.scripts.opening}
+                badScript={generateBadScript("opening")}
+                playerColor="dental"
+              />
+
+              {/* Value Proposition */}
+              <ScriptRow
+                label="价值说明"
+                icon={<Sparkles className="w-4 h-4" />}
+                playerScript={
+                  playerLatest
+                    ? generatePlayerValue(
+                        summarizePlayerPackage(playerLatest.packageConfig).join("+") ||
+                          "套餐内项目",
+                        playerLatest.packageConfig.originalPrice,
+                        playerLatest.packageConfig.activityPrice,
+                        playerLatest.packageConfig.gifts
+                      )
+                    : "先提交方案，系统会根据你的项目和价格生成对应推荐话术"
+                }
+                goodScript={content.scripts.valueProposition}
+                badScript={generateBadScript("value")}
+                playerColor="dental"
+              />
+
+              {/* Objection Handling */}
+              <ScriptRow
+                label="异议处理"
+                icon={<Sparkles className="w-4 h-4" />}
+                playerScript={
+                  playerLatest
+                    ? generatePlayerObjection(
+                        playerLatest.packageConfig.activityPrice,
+                        level.idealPriceRange,
+                        playerLatest.packageConfig.followUpCount,
+                        playerLatest.packageConfig.gifts
+                      )
+                    : "先提交方案，系统会针对常见异议给出应对建议"
+                }
+                goodScript={content.scripts.objectionHandling}
+                badScript={generateBadScript("objection")}
+                playerColor="dental"
+              />
+
+              {/* Closing */}
+              <ScriptRow
+                label="促单成交"
+                icon={<Sparkles className="w-4 h-4" />}
+                playerScript={
+                  playerLatest
+                    ? generatePlayerClosing(
+                        playerLatest.packageConfig.gifts,
+                        playerLatest.packageConfig.followUpCount
+                      )
+                    : "先提交方案，系统会根据你的赠品和复诊次数生成促单建议"
+                }
+                goodScript={content.scripts.closing}
+                badScript={generateBadScript("closing")}
+                playerColor="dental"
+              />
             </div>
           </div>
         </div>
@@ -687,4 +809,155 @@ function ScriptBubble({
       </div>
     </div>
   );
+}
+
+function ScriptRow({
+  label,
+  icon,
+  playerScript,
+  goodScript,
+  badScript,
+}: {
+  label: string;
+  icon: React.ReactNode;
+  playerScript: string;
+  goodScript: string;
+  badScript: string;
+  playerColor?: "dental" | "mint" | "rose";
+}) {
+  const playerIssues = analyzePlayerScriptIssues(playerScript, goodScript);
+  return (
+    <div className="grid grid-cols-12 gap-3 items-stretch">
+      <div className="col-span-3 p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-2">
+        <div className="w-7 h-7 rounded-full bg-slate-400 text-white flex items-center justify-center flex-shrink-0">
+          {icon}
+        </div>
+        <div>
+          <p className="text-xs font-bold text-slate-700">{label}</p>
+          <p className="text-[10px] text-slate-500 mt-0.5">场景描述</p>
+        </div>
+      </div>
+      <div className="col-span-3 p-3 rounded-xl bg-dental-50 border border-dental-200">
+        <div className="flex items-start gap-2 mb-1.5">
+          {playerIssues.length > 0 ? (
+            <AlertCircle className="w-3.5 h-3.5 text-amber-500 flex-shrink-0 mt-0.5" />
+          ) : (
+            <CheckCircle2 className="w-3.5 h-3.5 text-mint-500 flex-shrink-0 mt-0.5" />
+          )}
+          <p className="text-xs leading-relaxed text-dental-900">
+            「{playerScript}」
+          </p>
+        </div>
+        {playerIssues.length > 0 && (
+          <p className="text-[10px] text-amber-600 mt-1 pt-1 border-t border-dental-200/60">
+            ⚠️ {playerIssues.join("；")}
+          </p>
+        )}
+      </div>
+      <div className="col-span-3 p-3 rounded-xl bg-mint-50 border border-mint-200">
+        <div className="flex items-start gap-2 mb-1.5">
+          <CheckCircle2 className="w-3.5 h-3.5 text-mint-500 flex-shrink-0 mt-0.5" />
+          <p className="text-xs leading-relaxed text-mint-900">
+            「{goodScript}」
+          </p>
+        </div>
+        <p className="text-[10px] text-mint-600 mt-1 pt-1 border-t border-mint-200/60">
+          ✅ 抓住患者真实痛点，用专业感建立信任
+        </p>
+      </div>
+      <div className="col-span-3 p-3 rounded-xl bg-rose-50 border border-rose-200">
+        <div className="flex items-start gap-2 mb-1.5">
+          <AlertCircle className="w-3.5 h-3.5 text-rose-500 flex-shrink-0 mt-0.5" />
+          <p className="text-xs leading-relaxed text-rose-900">
+            「{badScript}」
+          </p>
+        </div>
+        <p className="text-[10px] text-rose-600 mt-1 pt-1 border-t border-rose-200/60">
+          ❌ 容易引起患者反感或不信任
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function analyzePlayerScriptIssues(player: string, good: string): string[] {
+  const issues: string[] = [];
+  if (player.length < 8) {
+    issues.push("话术太短，信息传递不足");
+  }
+  if (!/[，。！？、]/.test(player)) {
+    issues.push("缺少自然停顿，容易像推销");
+  }
+  const hasProfessional = /检查|专业|医生|建议|适合|方案/.test(player);
+  if (!hasProfessional) {
+    issues.push("缺少专业背书");
+  }
+  return issues.slice(0, 2);
+}
+
+function generatePlayerOpening(levelTitle: string, price: number): string {
+  const priceLevel =
+    price < 200
+      ? "亲民体验"
+      : price < 600
+      ? "性价比高"
+      : price < 1500
+      ? "品质之选"
+      : "尊贵定制";
+  return `您好！欢迎来到我们${levelTitle.slice(0, 4)}门诊，今天为您带来一款${priceLevel}的专属套餐，仅需¥${price}就能享受完整口腔护理~`;
+}
+
+function generatePlayerValue(
+  items: string,
+  originalPrice: number,
+  activityPrice: number,
+  gifts: string[]
+): string {
+  const discount =
+    originalPrice > 0
+      ? Math.round((1 - activityPrice / originalPrice) * 100)
+      : 30;
+  const giftText = gifts.length > 0 ? `，再送您${gifts.join("和")}` : "";
+  return `这个套餐包含${items}，原价要¥${originalPrice}，现在活动价只要¥${activityPrice}，相当于省了${discount}%${giftText}，相当于做一次检查的钱享受全套服务，非常划算。`;
+}
+
+function generatePlayerObjection(
+  activityPrice: number,
+  idealRange: { min: number; max: number },
+  followUps: number,
+  gifts: string[]
+): string {
+  const isLow = activityPrice < idealRange.min;
+  const isHigh = activityPrice > idealRange.max;
+  if (isLow) {
+    return `您放心，虽然价格比平时低${Math.round(
+      ((idealRange.min - activityPrice) / idealRange.min) * 100
+    )}%，但这是针对${gifts.length > 0 ? "活动推广" : "引流"}做的专属政策，所有项目都是标准流程，${followUps > 0 ? `还包含${followUps}次复诊` : "效果有保障"}，不会因为价格低就打折扣。`;
+  }
+  if (isHigh) {
+    return `您看，这个套餐用的都是品质材料和专业医生操作，一次投入可以解决${followUps + 1}次就诊的问题，${gifts.length > 0 ? `还送${gifts.join("、")}，` : ""}平均下来每次其实很划算，更重要的是效果有保障。`;
+  }
+  return `非常理解您的顾虑，您可以对比一下市面上同类套餐，我们这个价格${idealRange.min < 500 ? "非常亲民" : "已经是活动价"}，而且还包含${followUps}次复诊和专业的术后指导，很多老顾客都反馈物超所值。`;
+}
+
+function generatePlayerClosing(gifts: string[], followUps: number): string {
+  const giftText =
+    gifts.length > 0
+      ? `而且赠品数量有限，今天下单就送${gifts.join("和")}`
+      : "而且活动就剩最后2天";
+  const followText =
+    followUps > 0
+      ? `，之后您有任何问题都可以预约复诊，我们全程负责`
+      : "";
+  return `今天是活动专属价${giftText}，您现在下单还能优先安排最好的时间段${followText}，要不要我先帮您锁定这个名额？`;
+}
+
+function generateBadScript(type: "opening" | "value" | "objection" | "closing"): string {
+  const map = {
+    opening: "哎！你好，我们在搞活动，快过来看看这个套餐，特别便宜！不买也没关系。",
+    value: "这个套餐东西挺多的，原价我们也不知道多少反正现在很便宜，你就买这个吧我能赚点提成。",
+    objection: "哎呀这个已经很便宜了，你嫌贵就去别家看看，反正我们生意好不差你这一个。",
+    closing: "赶紧买吧，再不买就没了，你看别人都抢着要，别墨迹了行不行？",
+  };
+  return map[type];
 }
